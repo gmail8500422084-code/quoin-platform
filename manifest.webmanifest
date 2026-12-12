@@ -1,0 +1,10 @@
+{
+  "name": "Quoin",
+  "short_name": "Quoin",
+  "description": "Quotations, invoices and purchase orders for your business.",
+  "start_url": "/index.html",
+  "display": "standalone",
+  "background_color": "#0E1A2B",
+  "theme_color": "#0E1A2B",
+  "icons": [{ "src": "logo.jpg", "sizes": "144x144", "type": "image/jpeg", "purpose": "any" }]
+}
