@@ -22,7 +22,7 @@
 
   /* ---------- HOME ---------- */
   Q.views.home = () => {
-    Q.setTitle('Home'); const D = Q.data(), b = biz(), today = Q.today(), u = store.S.user, hr = new Date().getHours();
+    Q.setTitle('Dashboard'); const D = Q.data(), b = biz(), today = Q.today(), u = store.S.user, hr = new Date().getHours();
     const inv = counted(D.invoices), unpaid = inv.filter(d => bal(d) > 0.5);
     const overdue = unpaid.filter(d => d.due && d.due < today), soon = unpaid.filter(d => d.due && d.due >= today && Q.daysBetween(today, d.due) <= 7), later = unpaid.filter(d => !overdue.includes(d) && !soon.includes(d));
     const sum = a => a.reduce((s, d) => s + bal(d), 0), owed = sum(unpaid), pct = x => owed ? (sum(x) / owed * 100) : 0;

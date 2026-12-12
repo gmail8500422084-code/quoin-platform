@@ -27,6 +27,9 @@
 - TDS can be recorded on an invoice (shows as "Less: TDS" and "Net amount payable" on the paper) and on a purchase.
 - Guest Mode: "Try as a guest" on the sign-in page. Data is kept on the device under its own key, never mixed with an account and never sent to the cloud. Share links and team access are switched off in guest mode.
 
+## 2d. Phones
+Quoin can now be installed on Android and iPhone (see docs/MOBILE-APPS.md for Play Store and App Store steps).
+
 ## 2c. Not built yet (be aware)
 Inventory/stock, a CRM pipeline, automatic reminders, a Quoin Admin role, a per-record activity history, and a staff role beyond editor/viewer. GST and TDS pages are estimates that help prepare returns; they do not file anything. TDS rates are editable starting points.
 

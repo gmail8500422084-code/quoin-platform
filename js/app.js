@@ -138,10 +138,11 @@
       <a href="#/purchases" data-go>${ic('cart')}<span>Purchases</span></a><a href="#/contacts/clients" data-go>${ic('users')}<span>Clients</span></a><a href="#/contacts/vendors" data-go>${ic('building')}<span>Vendors</span></a><a href="#/saved" data-go>${ic('file')}<span>Saved Data</span></a><a href="#/reports" data-go>${ic('chart')}<span>Analytics</span></a><a href="#/notifications" data-go>${ic('bell')}<span>Notifications</span></a><a href="#/settings" data-go>${ic('settings')}<span>Settings</span></a>
       <button type="button" id="mWs">${ic('swap')}<span>Switch business<small>${Q.bizName()}</small></span></button><button type="button" id="mAsk">${ic('sparkle')}<span>Ask Quoin<small>Create things by answering questions</small></span></button>
       <div class="sep"></div><button type="button" id="mTheme">${ic(t === 'dark' ? 'moon' : 'sun')}<span>Appearance<small>${{ system: 'Match my device', light: 'Light', dark: 'Dark' }[t]}</small></span></button>
-      <button type="button" id="mOut">${ic('logout')}<span>Sign out</span></button></div>`
+      ${Q.installPrompt ? h`<button type="button" id="mInstall">${ic('download')}<span>Install Quoin on this device<small>Opens like an app, with its own icon</small></span></button>` : ''}<button type="button" id="mOut">${ic('logout')}<span>Sign out</span></button></div>`
     });
     $$('[data-go]', s.el).forEach(a => a.addEventListener('click', () => Q.ui.closeSheet()));
-    $('#mWs', s.el).onclick = workspaceSheet; $('#mOut', s.el).onclick = signOut; $('#mAsk', s.el).onclick = () => { Q.ui.closeSheet(); Q.assistant && Q.assistant.open(); };
+    $('#mWs', s.el).onclick = workspaceSheet; { const mi = $('#mInstall', s.el); if (mi) mi.onclick = async () => { const p = Q.installPrompt; Q.installPrompt = null; Q.ui.closeSheet(); if (p) { p.prompt(); try { await p.userChoice; } catch (e) { /* ignore */ } } }; }
+    $('#mOut', s.el).onclick = signOut; $('#mAsk', s.el).onclick = () => { Q.ui.closeSheet(); Q.assistant && Q.assistant.open(); };
     $('#mTheme', s.el).onclick = () => { applyTheme({ system: 'light', light: 'dark', dark: 'system' }[theme()]); Q.ui.closeSheet(); moreSheet(); };
   }
   function workspaceSheet() {
