@@ -28,7 +28,7 @@
   }
 
   function sheet(kind, idx) {
-    if (!Q.guardWrite()) return; const isC = kind === 'clients', arr = Q.data()[kind], c = idx >= 0 ? arr[idx] : {};
+    if (!Q.guardWrite(kind)) return; const isC = kind === 'clients', arr = Q.data()[kind], c = idx >= 0 ? arr[idx] : {};
     const s = Q.ui.sheet({
       title: (idx >= 0 ? 'Edit ' : 'Add ') + (isC ? 'client' : 'vendor'),
       body: h`<form id="cf" class="stack" novalidate autocomplete="off"><label class="field"><span>${isC ? 'Client' : 'Vendor'} name</span><input name="name" value="${c.name || ''}" required></label>

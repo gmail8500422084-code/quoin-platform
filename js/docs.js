@@ -8,6 +8,8 @@
     invoice: { one: 'Invoice', many: 'Invoices', path: 'invoices', icon: 'invoice', tone: 'tl', prefix: 'invoicePrefix', def: 'INV-' }
   };
   Q.META = META;
+  const AREA = { quote: 'quotes', invoice: 'invoices', purchase: 'purchases' };
+  Q.AREA = AREA;
   const list = kind => Q.data()[META[kind].path];
   const find = (kind, id) => list(kind).find(x => x.id === id);
   const T = (d) => Q.docTotals(d, Q.biz());
@@ -56,19 +58,20 @@
   }
   async function ensureShare(kind, d, refresh) {
     const w = store.ws();
-    if (store.S.user.guest) throw new Error('Share links need an account. Leave guest mode and create one, then send the link.');
-    if (!Cloud.ready) throw new Error('Sharing needs the cloud connection. Check js/config.js.');
-    await store.flush(); if (!w.cloud) throw new Error('Connect to the internet once so we can create a secure link.');
+    const guest = !!store.S.user.guest;
+    if (!guest) { if (!Cloud.ready) throw new Error('Sharing needs the cloud connection. Check js/config.js.'); await store.flush(); if (!w.cloud) throw new Error('Connect to the internet once so we can create a secure link.'); }
     const list = kind === 'quote' ? w.data.quotes : kind === 'invoice' ? w.data.invoices : w.data.purchases, live = list.find(x => x.id === d.id) || d;
     const snap = Q.shareSnapshot(kind, live, Q.biz());
-    const r = await Cloud.saveShare({ workspace_id: w.id, kind, doc_id: live.id, snapshot: snap });
+    const rc = kind === 'purchase' ? (Q.data().vendors.find(v => (v.name || '').toLowerCase() === (live.v || '').toLowerCase()) || {}) : contactOf(live);
+    const to = String(live.shareTo !== undefined ? live.shareTo : (rc.mail || '')).trim().toLowerCase();
+    const r = guest ? Q.demo.saveShare({ workspace_id: w.id, kind, doc_id: live.id, snapshot: snap }) : await Cloud.saveShare({ workspace_id: w.id, kind, doc_id: live.id, snapshot: snap, recipient_email: Q.validEmail(to) ? to : '' });
     live.share = { ...(live.share || {}), token: r.token, revoked: false, status: r.status };
     live.sentAt = live.sentAt || nowIso(); if (kind === 'quote' && (!live.status || live.status === 'draft')) live.status = 'sent';
     if (kind === 'purchase' && (!live.status || live.status === 'received') && !refresh) live.status = live.status || 'ordered';
     store.touch(); return live.share.token;
   }
   async function shareSheet(kind, d) {
-    if (!Q.guardWrite()) return;
+    if (!Q.guardWrite(AREA[kind])) return;
     let token;
     try { token = await ensureShare(kind, d); } catch (e) { return Q.ui.toast(e.message, { tone: 'bad', ms: 6000 }); }
     const url = shareUrl(token), msg = shareMessage(kind, d, url), c = kind === 'purchase' ? Q.data().vendors.find(v => v.name === d.v) || {} : contactOf(d);
@@ -77,18 +80,20 @@
     const s = Q.ui.sheet({
       title: 'Send ' + (kind === 'quote' ? 'quotation' : kind === 'invoice' ? 'invoice' : 'purchase order'),
       body: h`<div class="stack">
-        <div class="alert ok">${ic('link')}<span>Your ${kind === 'purchase' ? 'vendor' : 'client'} opens one link and can ${doWhat}. No account or app needed.</span></div>
+        ${store.S.user.guest ? h`<div class="alert info">${ic('eye')}<span><b>Trial link.</b> It works only on this device. Open it in a new tab to see what your ${kind === 'purchase' ? 'vendor' : 'client'} sees, and reply as them. Real links need an account.</span></div>` : ''}<div class="alert ok">${ic('link')}<span>Your ${kind === 'purchase' ? 'vendor' : 'client'} opens one link and can ${doWhat}. No account or app needed.</span></div>
         <label class="field"><span>Link</span><div style="display:flex;gap:8px"><input id="shUrl" readonly value="${url}" style="flex:1" aria-label="Share link"><button class="btn" id="shCopy" type="button">${ic('copy')}Copy</button></div></label>
         <div class="grid2"><a class="btn sec" id="shWa" target="_blank" rel="noopener" href="${Q.waLink(phone, msg)}">${ic('chat')}WhatsApp${phone ? '' : ' (choose contact)'}</a><a class="btn sec" id="shMail" href="mailto:${encodeURIComponent(mail)}?subject=${subj}&body=${encodeURIComponent(msg)}">${ic('mail')}Email</a></div>
+        ${store.S.user.guest ? '' : h`<label class="field"><span>${kind === 'purchase' ? 'Vendor' : 'Client'} e-mail (optional)</span><input id="shTo" type="email" inputmode="email" autocomplete="off" value="${d.shareTo !== undefined ? d.shareTo : (mail || '')}" placeholder="name@company.com"><small>With this, they can also sign in at the Quoin portal and see every document you have sent them in one place. The link works without it.</small></label>`}
         <label class="field"><span>Message</span><textarea id="shMsg" rows="4">${msg}</textarea><small>Copy this text if you send it from another app.</small></label>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sec sm" id="shRefresh" type="button">${ic('refresh')}Update link with my latest changes</button><button class="btn danger sm" id="shStop" type="button">Stop sharing</button></div>
         <p class="sub">${d.share && d.share.views ? 'Opened ' + d.share.views + ' time' + (d.share.views === 1 ? '' : 's') + '. ' : 'Not opened yet. '}You will see their reply here and in Notifications.</p></div>`
     });
+    const shTo = $('#shTo', s.el); if (shTo) shTo.onchange = async () => { const v = shTo.value.trim().toLowerCase(); if (v && !Q.validEmail(v)) return Q.ui.toast('That e-mail address does not look right.', { tone: 'bad' }); d.shareTo = v; store.touch(); try { await Cloud.setShareRecipient(token, v); Q.ui.toast(v ? 'Saved. They can now see this in the portal.' : 'Removed. Only the link works now.'); } catch (e) { Q.ui.toast(e.message, { tone: 'bad' }); } };
     $('#shCopy', s.el).onclick = async () => { Q.ui.toast((await Q.ui.copy($('#shMsg', s.el).value)) ? 'Message and link copied.' : 'Copy failed. Select the link and copy it.'); };
     $('#shRefresh', s.el).onclick = async () => { try { await ensureShare(kind, d, true); Q.ui.toast('Link updated. They will see your latest version.'); } catch (e) { Q.ui.toast(e.message, { tone: 'bad' }); } };
     $('#shStop', s.el).onclick = async () => {
       if (!await Q.ui.confirm({ title: 'Stop sharing?', body: 'The link will stop working straight away. You can share again later.', ok: 'Stop sharing', danger: true })) return;
-      try { await Cloud.revokeShare(token); if (d.share) d.share.revoked = true; store.touch(); Q.ui.closeSheet(); Q.ui.toast('Sharing stopped.'); Q.refresh(); } catch (e) { Q.ui.toast(e.message, { tone: 'bad' }); }
+      try { await (store.S.user.guest ? Q.demo : Cloud).revokeShare(token); if (d.share) d.share.revoked = true; store.touch(); Q.ui.closeSheet(); Q.ui.toast('Sharing stopped.'); Q.refresh(); } catch (e) { Q.ui.toast(e.message, { tone: 'bad' }); }
     };
     $('#shWa', s.el).addEventListener('click', () => { $('#shWa', s.el).href = Q.waLink(phone, $('#shMsg', s.el).value); });
     Q.refreshKeepSheet();
@@ -97,7 +102,7 @@
 
   /* ================= DETAIL ================= */
   function detail(kind, d) {
-    const M = META[kind], biz = Q.biz(), s = Q.docStatus(kind, d, biz), t = T(d), paid = Q.paidAmt(d, biz), bal = Math.max(0, t.t - paid), edit = Q.can();
+    const M = META[kind], biz = Q.biz(), s = Q.docStatus(kind, d, biz), t = T(d), paid = Q.paidAmt(d, biz), bal = Math.max(0, t.t - paid), edit = Q.can(M.path);
     Q.setTitle(M.many, d.no || M.one);
     const sh = d.share && !d.share.revoked ? d.share : null, resp = sh && sh.response;
     const respText = resp ? ({ accepted: 'Accepted', declined: 'Declined', changes: 'Asked for changes', payment_reported: 'Says they have paid' }[resp.action] || 'Replied') : '';
@@ -105,7 +110,7 @@
     const timeline = [['Created', d.created || d.date, true], d.sentAt && ['Sent', d.sentAt, true], sh && sh.viewedAt && ['Opened by ' + (kind === 'purchase' ? 'vendor' : 'client'), sh.viewedAt, true], resp && [respText + (resp.name ? ' · ' + resp.name : ''), resp.at, true]].filter(Boolean);
     $('#view').innerHTML = h`<a class="backlink" href="#/${M.path}">${ic('back')}${M.many}</a>
       <div class="page-h"><div><h2>${d.no} <span class="badge ${s.tone}">${s.label}</span></h2><p>${d.client || 'No client'} · ${inr(t.t)}${d.rev ? ' · Revision ' + d.rev : ''}</p></div></div>
-      <div class="actions"><button class="btn ok" id="aShare" type="button" data-edit>${ic('share')}Send to ${d.client ? 'client' : 'client'}</button><button class="btn sec" id="aPrint" type="button">${ic('print')}Print / PDF</button>${edit ? h`<a class="btn sec" href="#/${M.path}/${d.id}/edit">${ic('edit')}Edit</a>` : ''}${edit && kind === 'quote' ? h`<button class="btn sec" id="aConv" type="button">${ic('invoice')}Make invoice</button>` : ''}${edit ? h`<button class="btn sec icon" id="aMore" type="button" aria-label="More actions">${ic('more')}</button>` : ''}</div>
+      <div class="actions"><button class="btn ok" id="aShare" type="button" data-edit>${ic('share')}Send to ${d.client ? 'client' : 'client'}</button><button class="btn sec" id="aPrint" type="button">${ic('print')}Print / PDF</button>${edit ? h`<a class="btn sec" href="#/${M.path}/${d.id}/edit">${ic('edit')}Edit</a>` : ''}${edit && kind === 'quote' && Q.can('invoices') ? h`<button class="btn sec" id="aConv" type="button">${ic('invoice')}Make invoice</button>` : ''}${edit ? h`<button class="btn sec icon" id="aMore" type="button" aria-label="More actions">${ic('more')}</button>` : ''}</div>
       <div class="docpage"><div>${Q.paperDoc(kind, d, biz)}</div><div class="aside">
         ${kind === 'quote' ? h`<div class="card"><h3>Status</h3><p class="sub">Updates automatically when your client replies.</p><label class="field" style="margin-top:10px"><span class="sr">Status</span><select id="stSel" ${edit ? '' : 'disabled'}>${[['draft', 'Draft'], ['sent', 'Sent'], ['accepted', 'Accepted'], ['changes', 'Changes requested'], ['declined', 'Declined']].map(o => h`<option value="${o[0]}" ${s.key === o[0] ? 'selected' : ''}>${o[1]}</option>`)}</select></label>${d.invoiced ? h`<p class="sub" style="margin-top:10px">Invoiced as <a href="#/invoices/${d.invoicedId || ''}">${d.invoiced}</a></p>` : ''}</div>` : h`<div class="card"><h3>Payments</h3><div class="paybar" role="img" aria-label="${Math.round(t.t ? paid / t.t * 100 : 0)}% paid"><i style="width:${t.t ? Math.min(100, paid / t.t * 100) : 0}%"></i></div><div class="sub"><b class="num">${inr(paid)}</b> received · <b class="num">${inr(bal)}</b> to collect${d.due && s.key !== 'paid' ? ' · due ' + Q.fmtDate(d.due) : ''}</div>${d.payReported ? h`<div class="alert info" style="margin-top:10px">${ic('check')}<span>Client says: ${d.payReported}</span></div>` : ''}<div style="margin-top:6px">${payList.map((p, i) => h`<div class="milestone"><label class="check"><input type="checkbox" data-pay="${i}" ${p.paid ? 'checked' : ''} ${edit ? '' : 'disabled'}><span>${p.n} · ${n(p.pct)}%</span></label><b class="num">${inr(p.amt)}</b></div>`)}</div>${bal > 0.5 && edit ? h`<button class="btn sec block" id="aRemind" type="button" style="margin-top:10px">${ic('chat')}Send payment reminder</button>` : ''}</div>`}
         <div class="card"><h3>${kind === 'invoice' ? 'Client link' : 'Client link'}</h3>${sh ? h`<p class="sub">Link is live${sh.views ? ' · opened ' + sh.views + (sh.views === 1 ? ' time' : ' times') : ' · not opened yet'}.</p>${resp ? h`<div class="alert ${resp.action === 'accepted' ? 'ok' : 'warn'}" style="margin-top:10px"><span><b>${respText}</b>${resp.note ? '<br>“' + resp.note + '”' : ''}</span></div>` : ''}<button class="btn sec block" id="aShare2" type="button" style="margin-top:10px">${ic('share')}Open sharing options</button>` : h`<p class="sub">Send one link. Your client can view${kind === 'quote' ? ' and accept' : kind === 'invoice' ? ', download and pay' : ''} without an account.</p>`}
@@ -113,7 +118,7 @@
     $('#aPrint').onclick = () => Q.ui.printHtml(Q.paperDoc(kind, d, biz), (d.no || M.one) + ' ' + (d.client || ''));
     $('#aShare').onclick = () => shareSheet(kind, d); const a2 = $('#aShare2'); if (a2) a2.onclick = () => shareSheet(kind, d);
     const st = $('#stSel'); if (st) st.onchange = () => { d.status = st.value; store.touch(); Q.ui.toast('Marked as ' + st.options[st.selectedIndex].text.toLowerCase() + '.'); detail(kind, d); };
-    $$('[data-pay]').forEach(c => c.onchange = () => { if (!Q.guardWrite()) { c.checked = !c.checked; return; } { const pp = d.pay[+c.dataset.pay]; pp.paid = c.checked; if (c.checked) pp.paidOn = Q.today(); else delete pp.paidOn; } store.touch(); detail(kind, d); });
+    $$('[data-pay]').forEach(c => c.onchange = () => { if (!Q.guardWrite(M.path)) { c.checked = !c.checked; return; } { const pp = d.pay[+c.dataset.pay]; pp.paid = c.checked; if (c.checked) pp.paidOn = Q.today(); else delete pp.paidOn; } store.touch(); detail(kind, d); });
     const cv = $('#aConv'); if (cv) cv.onclick = () => convert(d);
     const rm = $('#aRemind'); if (rm) rm.onclick = () => {
       const url = sh ? shareUrl(sh.token) : '', c = contactOf(d), late = d.due && d.due < Q.today();
@@ -153,7 +158,7 @@
   }
   function editView(kind, existing, preset) {
     const M = META[kind], biz = Q.biz(), D = Q.data(), isNew = !existing;
-    if (!Q.can()) { Q.ui.toast('You have view-only access to this business.', { tone: 'bad' }); return Q.nav('#/' + M.path); }
+    if (!Q.can(M.path)) { Q.guardWrite(M.path); return Q.nav('#/' + M.path); }
     const d = existing ? Q.clone(existing) : Object.assign(blank(kind), Q.prefill && Q.prefill.kind === kind ? Q.prefill.doc : {});
     Q.prefill = null; Q.state.editing = true; document.body.classList.add('editing');
     Q.setTitle(M.many, isNew ? 'New ' + M.one.toLowerCase() : 'Edit ' + d.no);

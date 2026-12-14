@@ -40,7 +40,7 @@
   }
   const need = () => { if (!client) throw new Error('Cloud is not configured. Check js/config.js.'); return client; };
   const toUser = u => u ? ({ id: u.id, email: (u.email || '').toLowerCase(), name: (u.user_metadata && (u.user_metadata.full_name || u.user_metadata.name)) || (u.email || '').split('@')[0] || 'User', avatar: (u.user_metadata && u.user_metadata.avatar_url) || '' }) : null;
-  const redirect = () => (cfg.redirectTo || (location.origin + '/index.html'));
+  const redirect = to => (to || cfg.redirectTo || (location.origin + '/index.html'));
 
   const Cloud = {
     configured, friendly, init,
@@ -51,8 +51,8 @@
     getRemember: wantsPersist,
     async session() { const r = await run(need().auth.getSession()); return r.data.session ? { user: toUser(r.data.session.user) } : null; },
     onAuth(cb) { return need().auth.onAuthStateChange((ev, s) => cb(ev, s ? toUser(s.user) : null)).data.subscription; },
-    async signInGoogle() { await run(need().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect() } })); },
-    async sendLink(email) { await run(need().auth.signInWithOtp({ email, options: { emailRedirectTo: redirect(), shouldCreateUser: true } })); },
+    async signInGoogle(to) { await run(need().auth.signInWithOAuth({ provider: 'google', options: { redirectTo: redirect(to) } })); },
+    async sendLink(email, to) { await run(need().auth.signInWithOtp({ email, options: { emailRedirectTo: redirect(to), shouldCreateUser: true } })); },
     async verifyCode(email, token) { await run(need().auth.verifyOtp({ email, token, type: 'email' })); },
     async signInPassword(email, password) { await run(need().auth.signInWithPassword({ email, password })); },
     async signUp(email, password, name) {
@@ -81,14 +81,23 @@
     },
     /** Optimistic concurrency: succeeds only if nobody else saved since `rev`. */
     async pushWorkspace(w) {
+      /* One door for saving: the database applies the role rules and writes the activity history. */
       const c = need();
-      const r = await run(c.from('quoin_workspaces').update({ name: w.name, profile: w.profile, data: w.data, rev: w.rev + 1 }).eq('id', w.id).eq('rev', w.rev).select('rev').maybeSingle());
-      if (r.data) return { ok: true, rev: r.data.rev };
-      const cur = await run(c.from('quoin_workspaces').select('id,name,profile,data,rev').eq('id', w.id).maybeSingle());
-      return cur.data ? { conflict: true, remote: cur.data } : { gone: true };
+      const r = await run(c.rpc('quoin_push_workspace', { p_id: w.id, p_rev: w.rev, p_name: w.name, p_profile: w.profile, p_data: w.data })), x = r.data || {};
+      if (x.ok) return { ok: true, rev: x.rev };
+      if (x.conflict) { const cur = await run(c.from('quoin_workspaces').select('id,name,profile,data,rev').eq('id', w.id).maybeSingle()); return cur.data ? { conflict: true, remote: cur.data } : { gone: true }; }
+      return { gone: true };
+    },
+    async suspensionOf(id) { try { const r = await need().rpc('quoin_suspension_of', { p_ws: id }); return r.error ? null : (r.data || null); } catch (e) { return null; } },
+    /* ----- activity history (owner only) ----- */
+    async listActivity(ws, before, limit) {
+      let q = need().from('quoin_activity').select('id,actor,action,entity,entity_id,label,detail,at').eq('workspace_id', ws).order('at', { ascending: false }).order('id', { ascending: false }).limit(limit || 50);
+      if (before) q = q.lt('at', before);
+      const r = await run(q); return r.data || [];
     },
     async workspaceRev(id) { const r = await run(need().from('quoin_workspaces').select('rev').eq('id', id).maybeSingle()); return r.data ? r.data.rev : null; },
     async fetchWorkspace(id) { const r = await run(need().from('quoin_workspaces').select('id,name,profile,data,rev').eq('id', id).maybeSingle()); return r.data; },
+    async deleteAccount() { await run(need().rpc('quoin_delete_my_account')); try { await need().auth.signOut(); } catch (e) { /* account is gone anyway */ } },
     async deleteWorkspace(id) { await run(need().from('quoin_workspaces').delete().eq('id', id)); },
 
     /* ----- team ----- */
@@ -98,14 +107,27 @@
     async removeMember(id) { await run(need().from('quoin_members').delete().eq('id', id)); },
 
     /* ----- share links ----- */
-    async saveShare({ workspace_id, kind, doc_id, snapshot }) {
-      const r = await run(need().from('quoin_shares').upsert({ workspace_id, kind, doc_id, snapshot, revoked: false }, { onConflict: 'workspace_id,kind,doc_id' }).select('token,status').single());
+    async saveShare({ workspace_id, kind, doc_id, snapshot, recipient_email }) {
+      const row = { workspace_id, kind, doc_id, snapshot, revoked: false };
+      if (recipient_email !== undefined) row.recipient_email = recipient_email ? String(recipient_email).trim().toLowerCase() : null;
+      const r = await run(need().from('quoin_shares').upsert(row, { onConflict: 'workspace_id,kind,doc_id' }).select('token,status').single());
       return r.data;
     },
+    async setShareRecipient(token, email) { await run(need().from('quoin_shares').update({ recipient_email: email ? String(email).trim().toLowerCase() : null }).eq('token', token)); },
     async listShares(ws) { const r = await run(need().from('quoin_shares').select('token,kind,doc_id,status,response,responded_at,viewed_at,view_count,revoked').eq('workspace_id', ws)); return r.data || []; },
     async revokeShare(token) { await run(need().from('quoin_shares').update({ revoked: true }).eq('token', token)); },
 
-    /* ----- public portal (no login) ----- */
+    /* ----- client / vendor portal (signed in with their own e-mail) ----- */
+    async myDocuments() { const r = await run(need().rpc('quoin_my_documents')); return r.data || []; },
+
+    /* ----- Quoin Admin (platform staff only; the database refuses everyone else) ----- */
+    async isAdmin() { try { const r = await need().rpc('quoin_is_admin'); return !r.error && r.data === true; } catch (e) { return false; } },
+    async adminOverview() { const r = await run(need().rpc('quoin_admin_overview')); return r.data; },
+    async adminBusinesses(search, limit, offset) { const r = await run(need().rpc('quoin_admin_businesses', { p_search: search || '', p_limit: limit || 50, p_offset: offset || 0 })); return r.data || []; },
+    async adminSuspend(ws, suspend, reason) { await run(need().rpc('quoin_admin_set_suspended', { p_ws: ws, p_suspend: !!suspend, p_reason: reason || '' })); },
+    async adminLog(limit) { const r = await run(need().rpc('quoin_admin_log_list', { p_limit: limit || 50 })); return r.data || []; },
+
+    /* ----- public share page (no login) ----- */
     async getShare(token) { const r = await run(need().rpc('quoin_get_share', { p_token: token })); return r.data; },
     async respondShare(token, action, note, name, extra) { const r = await run(need().rpc('quoin_respond_share', { p_token: token, p_action: action, p_note: note || null, p_name: name || null, p_extra: extra || {} })); return r.data; }
   };

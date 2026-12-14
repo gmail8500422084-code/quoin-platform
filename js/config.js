@@ -7,5 +7,10 @@ window.QUOIN_CONFIG = {
   // Where Google / e-mail links return to. Must be listed under
   // Supabase → Authentication → URL Configuration → Redirect URLs.
   redirectTo: '',            // '' = <your-site>/index.html (same as the previous version)
-  appName: 'Quoin'
+  appName: 'Quoin',
+  // Shown on the Privacy, Terms and Support pages. CHANGE THESE before submitting to a store.
+  version: '3.0.5',
+  legalName: 'Quoin',
+  supportEmail: 'support@example.com',
+  address: 'India'
 };

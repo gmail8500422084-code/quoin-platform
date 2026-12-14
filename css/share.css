@@ -37,3 +37,5 @@ dialog::backdrop { background: rgba(8, 14, 26, .55); }
 dialog form { display: grid; gap: 16px; padding: 24px; } dialog h3 { font-size: 22px; } dialog p { color: var(--ink2); }
 dialog .btns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap; }
 .alert { padding: 12px 14px; border-radius: 8px; font-size: 15px; background: var(--bad-soft); color: var(--bad); }
+
+.trial { background: #0B7F74; color: #fff; text-align: center; font-size: 14px; padding: 8px 12px; position: sticky; top: 0; z-index: 20; }

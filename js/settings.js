@@ -2,13 +2,15 @@
 (function () {
   'use strict';
   const Q = window.Q, Cloud = window.Cloud, { h, raw, n } = Q, { $, $$, ic } = Q.ui, store = Q.store, S = store.S;
-  const SECTIONS = [['business', 'Business profile', 'building'], ['numbering', 'Numbers & terms', 'file'], ['bank', 'Bank & UPI', 'invoice'], ['fields', 'Item fields & formula', 'settings'], ['team', 'Team & access', 'users'], ['data', 'Backup & data', 'download'], ['account', 'Account & look', 'key']];
+  const PERM = { business: 'settings.view', numbering: 'settings.view', bank: 'settings.view', fields: 'settings.view', team: 'team.view', activity: 'activity.view', data: 'backup.view' };
+  const SECTIONS = [['business', 'Business profile', 'building'], ['numbering', 'Numbers & terms', 'file'], ['bank', 'Bank & UPI', 'invoice'], ['fields', 'Item fields & formula', 'settings'], ['team', 'Team & access', 'users'], ['activity', 'Activity history', 'clock'], ['data', 'Backup & data', 'download'], ['account', 'Account & look', 'key']];
   const INDUSTRIES = ['Other', 'Signage & Fabrication', 'Real Estate', 'Construction', 'Software Services', 'Hardware / Retail', 'Manufacturing', 'Professional Services', 'Trading / Distribution', 'Hospitality', 'Education', 'Healthcare'];
   const save = () => { const w = store.ws(); store.touch(w); };
+  const visible = () => SECTIONS.filter(x => !PERM[x[0]] || Q.access.can(PERM[x[0]]));
 
   const panels = {
     business() {
-      const b = Q.biz(), ro = !Q.can(); let logo = null;
+      const b = Q.biz(), ro = !Q.can('settings'); let logo = null;
       const el = h`<form class="card stack" id="f" novalidate><fieldset ${ro ? 'disabled' : ''} style="border:0;padding:0;margin:0;display:grid;gap:14px"><h3>Business profile</h3><p class="sub">This appears at the top of every quotation, invoice and purchase order.</p>
         <div class="logo-up"><div class="pv" id="lpv">${Q.safeImg(b.logo) ? h`<img alt="" src="${b.logo}">` : Q.ui.initials(b.biz || 'Q')[0]}</div><div><label class="btn sec sm" style="cursor:pointer">${ic('upload')}Choose logo<input type="file" id="lf" accept="image/*" hidden></label> <button class="btn ghost sm" type="button" id="lrm">Remove</button><div class="sub" style="margin-top:6px">PNG or JPG. Square works best.</div></div></div>
         <label class="field"><span>Business name</span><input name="biz" value="${b.biz}" required></label>
@@ -27,7 +29,7 @@
       } };
     },
     numbering() {
-      const b = Q.biz(), ro = !Q.can(), D = Q.data();
+      const b = Q.biz(), ro = !Q.can('settings'), D = Q.data();
       const el = h`<form class="card stack" id="f" novalidate><fieldset ${ro ? 'disabled' : ''} style="border:0;padding:0;margin:0;display:grid;gap:14px"><h3>Numbers and default terms</h3>
         <div class="grid3"><label class="field"><span>Quotation prefix</span><input name="qp" value="${b.quotePrefix}"></label><label class="field"><span>Invoice prefix</span><input name="ip" value="${b.invoicePrefix}"></label><label class="field"><span>Purchase order prefix</span><input name="pp" value="${b.poPrefix || 'PO-'}"></label></div>
         <p class="sub" id="nprev"></p>
@@ -38,7 +40,7 @@
         f.onsubmit = e => { e.preventDefault(); const v = f.elements; Object.assign(b, { quotePrefix: v.qp.value, invoicePrefix: v.ip.value, poPrefix: v.pp.value, fyLabel: v.fy.value.trim(), taxDefault: n(v.tx.value), terms: v.terms.value.trim() }); save(); Q.ui.toast('Saved.'); }; } };
     },
     bank() {
-      const b = Q.biz(), ro = !Q.can();
+      const b = Q.biz(), ro = !Q.can('settings');
       const el = h`<form class="card stack" id="f" novalidate><fieldset ${ro ? 'disabled' : ''} style="border:0;padding:0;margin:0;display:grid;gap:14px"><h3>Where clients pay you</h3><p class="sub">Shown on invoices. If you add a UPI ID, clients get a “Pay with UPI” button on their invoice link.</p>
         <label class="field"><span>UPI ID</span><input name="upi" value="${b.upi || ''}" placeholder="name@bank" autocapitalize="off"></label><label class="field"><span>Bank name</span><input name="bn" value="${b.bankName || ''}"></label>
         <div class="grid2"><label class="field"><span>Account number</span><input name="ba" inputmode="numeric" value="${b.bankAcc || ''}"></label><label class="field"><span>IFSC</span><input name="bi" value="${b.bankIfsc || ''}" style="text-transform:uppercase"></label></div>
@@ -46,7 +48,7 @@
       return { el, mount(root) { const f = $('#f', root); f.onsubmit = e => { e.preventDefault(); const v = f.elements, u = v.upi.value.trim(); if (u && !/^[\w.\-]{2,}@[\w]{2,}$/.test(u)) return Q.ui.toast('That UPI ID does not look right. It should look like name@bank.', { tone: 'bad' }); Object.assign(b, { upi: u, bankName: v.bn.value.trim(), bankAcc: v.ba.value.trim(), bankIfsc: v.bi.value.trim().toUpperCase() }); save(); Q.ui.toast('Saved.'); }; } };
     },
     fields() {
-      const b = Q.biz(), ro = !Q.can(); const cfs = b.customFields = Array.isArray(b.customFields) ? b.customFields : [];
+      const b = Q.biz(), ro = !Q.can('settings'); const cfs = b.customFields = Array.isArray(b.customFields) ? b.customFields : [];
       const el = h`<div class="stack"><section class="card stack"><h3>Extra item fields</h3><p class="sub">Add fields your business needs on every item, like Length, Thickness or Delivery date. They appear on the item form and on the printed document.</p><div id="cfl" class="stack" style="gap:8px"></div>
         <fieldset ${ro ? 'disabled' : ''} style="border:0;padding:0;margin:0"><div class="grid3"><label class="field"><span>Field name</span><input id="cfLabel" placeholder="Length"></label><label class="field"><span>Type</span><select id="cfType"><option value="number">Number</option><option value="text">Text</option><option value="date">Date</option></select></label><label class="field"><span>Short key</span><input id="cfKey" placeholder="length" autocapitalize="off"></label></div><button class="btn sec" id="cfAdd" type="button" style="margin-top:12px">${ic('plus')}Add field</button></fieldset></section>
         <section class="card stack"><h3>Custom price formula</h3><p class="sub">Normally Quoin multiplies width × height × rate × quantity for square-foot items. If your pricing works differently, write your own formula using keys: <b>w</b> width, <b>h</b> height, <b>r</b> rate, <b>q</b> quantity${raw(cfs.length ? ', ' + cfs.map(f => '<b>' + Q.esc(f.key) + '</b>').join(', ') : '')}.</p>
@@ -63,22 +65,59 @@
       } };
     },
     team() {
-      if (store.S.user.guest) return { el: h`<section class="card"><h3>People with access</h3><p class="sub">Guest mode is private to this device. Create an account to invite staff or an accountant.</p></section>`, mount() {} };
-      const w = store.ws(), owner = store.isOwner(); let members = null, err = '';
+      const A = Q.access, guest = !!S.user.guest, w = store.ws(), owner = store.isOwner(); let members = null;
+      const roleOpts = sel => A.STAFF.map(r => h`<option value="${r}" ${r === sel ? 'selected' : ''}>${A.ROLES[r].label}</option>`);
+      const matrix = h`<section class="card stack"><h3>What each role can do</h3><p class="sub">Pick the smallest role that lets someone do their job.</p><div class="tblwrap"><table class="tbl" style="margin-top:4px"><thead><tr><th>Area</th>${['owner', ...A.STAFF].map(r => h`<th>${A.ROLES[r].label}</th>`)}</tr></thead><tbody>${A.TABLE.map(([label, area]) => h`<tr><td>${label}</td>${['owner', ...A.STAFF].map(r => { const l = A.level(area, r); return h`<td><span class="badge plain ${l === 'Change' ? 'ok' : ''}" ${l === 'None' ? h`style="opacity:.55"` : ''}>${l === 'None' ? 'Hidden' : l === 'View' ? 'Can see' : 'Can change'}</span></td>`; })}</tr>`)}</tbody></table></div><div class="stack" style="gap:6px">${A.STAFF.map(r => h`<p class="sub" style="margin:0"><b>${A.ROLES[r].label}.</b> ${A.ROLES[r].sum}</p>`)}</div>
+        <div class="alert info">${ic('shield')}<span>The database enforces who can <b>change</b> what, so a hidden button cannot be bypassed. People you add can still read the business data their account is shared with, so only add people you trust.</span></div></section>`;
+      const pv = A.previewing();
+      const preview = A.canPreview() ? h`<section class="card stack"><h3>Preview a role</h3><p class="sub">See Quoin exactly as a salesperson, accountant, editor or viewer would, before you invite anyone. This only changes what you see on this screen. Nothing is saved differently.</p><div class="chips" role="group" aria-label="Preview role">${A.STAFF.map(r => h`<button class="chip" type="button" data-pv="${r}" aria-pressed="${pv === r}">${A.ROLES[r].label}</button>`)}<button class="chip" type="button" data-pv="" aria-pressed="${!pv}">Back to owner</button></div></section>` : '';
+      if (guest) return { el: h`<div class="stack"><section class="card"><h3>People with access</h3><p class="sub">Guest mode is private to this device. Create an account to invite staff. You can still preview what each role would see.</p></section>${preview}${matrix}</div>`, mount(root) { bindPreview(root); } };
       const el = h`<div class="stack"><section class="card"><h3>People with access</h3><p class="sub">Add your staff or accountant. They sign in with their own email, and see this business only.</p><div id="mem" style="margin-top:8px"><div class="skeleton" style="height:48px"></div></div></section>
-        ${owner ? h`<section class="card stack"><h3>Add a person</h3><div class="grid2"><label class="field"><span>Their email</span><input id="mEmail" type="email" inputmode="email" placeholder="name@company.com"></label><label class="field"><span>What can they do?</span><select id="mRole"><option value="editor">Editor: create and edit</option><option value="viewer">Viewer: look only</option></select></label></div><div class="alert bad" id="mErr" role="alert" hidden></div><div><button class="btn" id="mAdd" type="button">${ic('plus')}Add person</button></div><p class="sub">We do not send an email for you. After adding them, copy the invitation and send it on WhatsApp or email.</p></section>` : h`<div class="alert info">${ic('shield')}<span>Only the owner can add or remove people.</span></div>`}
-        <section class="card"><h3>Your clients and vendors</h3><p class="sub">They never need an account. Open any quotation, invoice or purchase order and choose <b>Send</b> to give them a private link.</p></section></div>`;
+        ${owner ? h`<section class="card stack"><h3>Add a person</h3><div class="grid2"><label class="field"><span>Their email</span><input id="mEmail" type="email" inputmode="email" placeholder="name@company.com"></label><label class="field"><span>What can they do?</span><select id="mRole">${A.STAFF.map(r => h`<option value="${r}">${A.ROLES[r].label}: ${{ editor: 'everything except team and history', sales: 'quotations and clients', accountant: 'invoices, purchases, payments, GST, TDS', viewer: 'look only' }[r]}</option>`)}</select></label></div><div class="alert bad" id="mErr" role="alert" hidden></div><div><button class="btn" id="mAdd" type="button">${ic('plus')}Add person</button></div><p class="sub">We do not send an email for you. After adding them, copy the invitation and send it on WhatsApp or email.</p></section>` : h`<div class="alert info">${ic('shield')}<span>Only the owner can add or remove people.</span></div>`}
+        ${preview}${matrix}
+        <section class="card"><h3>Your clients and vendors</h3><p class="sub">They never need an account. Open any quotation, invoice or purchase order and choose <b>Send</b> to give them a private link. If you add their e-mail there, they can also sign in at the <a href="portal.html" target="_blank" rel="noopener">Quoin portal</a> and see everything you have sent them.</p></section></div>`;
+      function bindPreview(root) { $$('[data-pv]', root).forEach(b => b.onclick = () => { A.setPreview(b.dataset.pv); Q.ui.toast(b.dataset.pv ? 'Previewing ' + A.ROLES[b.dataset.pv].label + '.' : 'Back to your own view.'); location.hash = '#/home'; Q.shell.route(); }); }
       return { el, mount(root) {
+        bindPreview(root);
         const box = $('#mem', root);
-        const paint = () => { if (members === null) return; box.innerHTML = members.length ? members.map(m => h`<div class="member"><span class="avatar">${Q.ui.initials(m.email)[0]}</span><div style="min-width:0"><b>${m.email}${m.user_id === (S.user && S.user.id) ? ' (you)' : ''}</b><small class="muted">${m.user_id ? 'Active' : 'Invited. Waiting for first sign-in'}</small></div>${m.role === 'owner' || !owner ? h`<span class="badge plain ${m.role === 'owner' ? 'or' : ''}">${{ owner: 'Owner', editor: 'Editor', viewer: 'Viewer' }[m.role]}</span>` : h`<select data-role="${m.id}" aria-label="Role for ${m.email}"><option value="editor" ${m.role === 'editor' ? 'selected' : ''}>Editor</option><option value="viewer" ${m.role === 'viewer' ? 'selected' : ''}>Viewer</option></select>`}${owner && m.role !== 'owner' ? h`<button class="btn ghost sm icon" data-rmm="${m.id}" aria-label="Remove ${m.email}" type="button">${ic('x')}</button>` : '<span></span>'}</div>`).map(String).join('') : '<p class="sub">Only you for now.</p>';
-          $$('[data-role]', box).forEach(s => s.onchange = async () => { try { await Cloud.setMemberRole(s.dataset.role, s.value); Q.ui.toast('Access updated.'); } catch (e) { Q.ui.toast(e.message, { tone: 'bad' }); load(); } });
+        const paint = () => { if (members === null) return; box.innerHTML = members.length ? members.map(m => h`<div class="member"><span class="avatar">${Q.ui.initials(m.email)[0]}</span><div style="min-width:0"><b>${m.email}${m.user_id === (S.user && S.user.id) ? ' (you)' : ''}</b><small class="muted">${m.user_id ? 'Active' : 'Invited. Waiting for first sign-in'}</small></div>${m.role === 'owner' || !owner ? h`<span class="badge plain ${m.role === 'owner' ? 'or' : ''}">${(A.ROLES[m.role] || {}).label || m.role}</span>` : h`<select data-role="${m.id}" aria-label="Role for ${m.email}">${roleOpts(m.role)}</select>`}${owner && m.role !== 'owner' ? h`<button class="btn ghost sm icon" data-rmm="${m.id}" aria-label="Remove ${m.email}" type="button">${ic('x')}</button>` : h`<span></span>`}</div>`).map(String).join('') : '<p class="sub">Only you for now.</p>';
+          $$('[data-role]', box).forEach(x => x.onchange = async () => { try { await Cloud.setMemberRole(x.dataset.role, x.value); Q.ui.toast('Access updated.'); } catch (e) { Q.ui.toast(e.message, { tone: 'bad' }); load(); } });
           $$('[data-rmm]', box).forEach(b => b.onclick = async () => { const m = members.find(x => x.id === b.dataset.rmm); if (!await Q.ui.confirm({ title: 'Remove ' + m.email + '?', body: 'They will no longer be able to open this business.', ok: 'Remove', danger: true })) return; try { await Cloud.removeMember(m.id); load(); } catch (e) { Q.ui.toast(e.message, { tone: 'bad' }); } }); };
         const load = async () => { if (!w.cloud || !Cloud.ready) { box.innerHTML = '<div class="alert warn">' + Q.ui.ic('alert') + '<span>Team access needs the cloud. Connect to the internet and wait for your data to sync first.</span></div>'; return; } try { members = await Cloud.listMembers(w.id); paint(); } catch (e) { box.innerHTML = '<div class="alert bad">' + Q.esc(e.message) + '</div>'; } }; load();
         const add = $('#mAdd', root); if (add) add.onclick = async () => { const email = $('#mEmail', root).value.trim().toLowerCase(), role = $('#mRole', root).value, e = $('#mErr', root); e.hidden = true;
           if (!Q.validEmail(email)) { e.textContent = 'Enter a valid email address.'; e.hidden = false; return; } if (!w.cloud) { e.textContent = 'Wait for your data to sync first.'; e.hidden = false; return; }
-          try { await Cloud.addMember(w.id, email, role); $('#mEmail', root).value = ''; await load(); const url = location.origin + location.pathname.replace(/[^/]*$/, ''); const msg = `Hi, I have added you to ${Q.bizName()} on Quoin as ${role === 'editor' ? 'an editor' : 'a viewer'}.\nOpen ${url} and sign in with ${email} (Google or an email link).`;
-            const r = await Q.ui.dialog({ title: 'Person added', body: h`<p>Send them this message so they know where to sign in.</p><label class="field"><span class="sr">Message</span><textarea rows="4" readonly>${msg}</textarea></label>`, buttons: [{ key: 'ok', label: 'Done', cls: 'sec' }, { key: 'copy', label: 'Copy message' }] }); if (r.key === 'copy') { await Q.ui.copy(msg); Q.ui.toast('Copied.'); } }
+          try { await Cloud.addMember(w.id, email, role); $('#mEmail', root).value = ''; await load(); const url = location.origin + location.pathname.replace(/[^/]*$/, ''); const msg = `Hi, I have added you to ${Q.bizName()} on Quoin with the ${A.ROLES[role].label} role (${A.ROLES[role].sum})\nOpen ${url} and sign in with ${email} (Google or an email link).`;
+            const r = await Q.ui.dialog({ title: 'Person added', body: h`<p>Send them this message so they know where to sign in.</p><label class="field"><span class="sr">Message</span><textarea rows="5" readonly>${msg}</textarea></label>`, buttons: [{ key: 'ok', label: 'Done', cls: 'sec' }, { key: 'copy', label: 'Copy message' }] }); if (r.key === 'copy') { await Q.ui.copy(msg); Q.ui.toast('Copied.'); } }
           catch (x) { e.textContent = /duplicate|unique/i.test(x.raw && x.raw.message || '') ? 'This person already has access.' : x.message; e.hidden = false; } };
+      } };
+    },
+    activity() {
+      const guest = !!S.user.guest, w = store.ws(); let rows = [], loading = true, done = false, err = '', f = 'all';
+      const ENT = { quote: 'quotation', invoice: 'invoice', purchase: 'purchase order', client: 'client', vendor: 'vendor', item: 'catalog item', gst: 'GST month', settings: 'settings', team: 'team member', business: 'business', summary: '' };
+      const VERB = { created: 'created', edited: 'changed', deleted: 'deleted', shared: 'sent a link for', stopped: 'stopped the link for', replied: 'replied to', added: 'added', changed: 'changed access for', removed: 'removed', filed: 'marked as filed', suspended: 'suspended', restored: 'restored' };
+      const GROUP = { all: null, docs: ['quote', 'invoice', 'purchase'], people: ['client', 'vendor', 'item'], admin: ['team', 'settings', 'gst', 'business'] };
+      const sentence = r => r.entity === 'summary' ? r.label : r.entity === 'team' ? (VERB[r.action] || r.action) + ' ' + r.label : r.entity === 'settings' ? 'changed business settings' : r.entity === 'business' ? (VERB[r.action] || r.action) + ' this business' : (VERB[r.action] || r.action) + ' ' + (ENT[r.entity] || '') + ' ' + r.label;
+      const el = h`<div class="stack"><section class="card stack"><h3>Activity history</h3><p class="sub">${guest ? 'What you changed in guest mode on this device.' : 'Who did what in ' + Q.bizName() + '. Only the owner can see this. Entries cannot be edited or deleted.'}</p>
+        <div class="chips" role="group" aria-label="Filter">${[['all', 'Everything'], ['docs', 'Quotes, invoices, orders'], ['people', 'Clients and vendors'], ['admin', 'Team and settings']].map(x => h`<button class="chip" type="button" data-f="${x[0]}" aria-pressed="${x[0] === f}">${x[1]}</button>`)}</div>
+        <div id="alist"><div class="skeleton" style="height:56px"></div></div><div id="amore" style="display:flex;gap:10px;flex-wrap:wrap"></div></section></div>`;
+      return { el, mount(root) {
+        const list = $('#alist', root), more = $('#amore', root);
+        const paint = () => {
+          $$('[data-f]', root).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.f === f)));
+          if (loading && !rows.length) return; const g = GROUP[f], vis = rows.filter(r => !g || g.includes(r.entity) || r.entity === 'summary');
+          list.innerHTML = err ? '<div class="alert bad">' + Q.esc(err) + '</div>' : vis.length ? '<div class="list">' + vis.map(r => String(h`<div class="row" style="grid-template-columns:auto 1fr auto"><span class="avatar" aria-hidden="true">${Q.ui.initials(String(r.actor).replace(/^Customer: /, ''))[0]}</span><div style="min-width:0"><div class="t" style="font-size:15px;font-weight:500"><b>${r.actor}</b> ${sentence(r)}</div>${r.detail ? h`<div class="s">${r.detail}</div>` : ''}</div><span class="s" title="${new Date(r.at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}" style="white-space:nowrap">${Q.ago(r.at)}</span></div>`)).join('') + '</div>' : '<div class="empty"><span class="ic-tile">' + Q.ui.ic('clock') + '</span><h3>Nothing recorded yet</h3><p>Changes to quotations, invoices, purchases, contacts, settings and your team will appear here.</p></div>';
+          more.innerHTML = rows.length ? '<button class="btn sec" id="acsv" type="button">' + Q.ui.ic('download') + 'Download (CSV)</button>' + (!guest && !done ? '<button class="btn sec" id="aold" type="button">Show older</button>' : '') : '';
+          const c = $('#acsv', more); if (c) c.onclick = () => { Q.ui.download('quoin-activity-' + Q.today() + '.csv', '﻿' + Q.ui.csv([['When', 'Who', 'What', 'Item', 'Detail']].concat(rows.map(r => [r.at, r.actor, (VERB[r.action] || r.action) + ' ' + (ENT[r.entity] || ''), r.label, r.detail || '']))), 'text/csv;charset=utf-8'); Q.ui.toast('Downloaded.'); };
+          const o = $('#aold', more); if (o) o.onclick = () => load(true);
+        };
+        const load = async older => {
+          if (guest) { rows = store.localActivity(); loading = false; done = true; return paint(); }
+          if (!w.cloud || !Cloud.ready) { list.innerHTML = '<div class="alert warn">' + Q.ui.ic('alert') + '<span>History is kept in the cloud. Connect to the internet and let your data sync first.</span></div>'; return; }
+          try { const got = await Cloud.listActivity(w.id, older && rows.length ? rows[rows.length - 1].at : null, 50); rows = older ? rows.concat(got.filter(x => !rows.some(y => y.id === x.id))) : got; done = got.length < 50; err = ''; } catch (e) { err = e.message; }
+          loading = false; paint();
+        };
+        $$('[data-f]', root).forEach(b => b.onclick = () => { f = b.dataset.f; paint(); });
+        load();
       } };
     },
     data() {
@@ -95,26 +134,34 @@
     },
     account() {
       const u = S.user, t = Q.theme.get();
-      const el = h`<div class="stack"><section class="card stack"><h3>Your account</h3><div style="display:flex;gap:14px;align-items:center"><span class="avatar" style="width:52px;height:52px;font-size:20px">${Q.ui.initials(u.name)[0]}</span><div><b>${u.name}</b><div class="sub">${u.email}</div></div></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sec" id="so" type="button">${ic('logout')}Sign out</button><button class="btn danger" id="sw" type="button">Sign out and remove data from this device</button></div></section>
+      const el = h`<div class="stack"><section class="card stack"><h3>Your account <small class="muted" style="font-weight:400">· Quoin v${(window.QUOIN_CONFIG || {}).version || ''}</small></h3><div style="display:flex;gap:14px;align-items:center"><span class="avatar" style="width:52px;height:52px;font-size:20px">${Q.ui.initials(u.name)[0]}</span><div><b>${u.name}</b><div class="sub">${u.email}</div></div></div><div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn sec" id="so" type="button">${ic('logout')}Sign out</button><button class="btn danger" id="sw" type="button">Sign out and remove data from this device</button></div></section>
         <section class="card stack"><h3>Appearance</h3><div class="chips" role="radiogroup" aria-label="Theme">${[['system', 'Match my device'], ['light', 'Light'], ['dark', 'Dark']].map(o => h`<button class="chip" type="button" role="radio" data-th="${o[0]}" aria-checked="${t === o[0]}" aria-pressed="${t === o[0]}">${o[1]}</button>`)}</div></section>
+        ${S.user.guest ? '' : h`<section class="card stack" style="border-color:var(--bad)"><h3 style="color:var(--bad)">Delete my account</h3><p class="sub">Permanently deletes your sign-in and every business you own, with its quotations, invoices, purchases and share links. People you invited lose access to those businesses. Download a backup first. This cannot be undone.</p><div><button class="btn danger" id="delAcct" type="button">${ic('trash')}Delete my account</button></div></section>`}
         <section class="card stack"><h3>This device</h3><label class="check"><input type="checkbox" id="rem" ${Cloud.getRemember() ? 'checked' : ''}><span>Keep me signed in on this device<br><small class="muted" style="font-weight:400">Takes effect the next time you sign in. Turn it off on shared computers.</small></span></label></section></div>`;
       return { el, mount(root) {
         $('#so', root).onclick = () => Q.signOut();
         $('#sw', root).onclick = async () => { if (!await Q.ui.confirm({ title: 'Remove data from this device?', body: 'Your records stay safe in the cloud. Anything not yet synced on this device will be lost.', ok: 'Sign out and remove', danger: true })) return; await store.flush(); const id = S.user.id; Cloud.setRemember(false); await Cloud.signOut(); store.unload(); try { localStorage.removeItem('quoin:v2:' + id); localStorage.removeItem('quoin:last'); } catch (e) { /* ignore */ } location.hash = ''; location.reload(); };
         $$('[data-th]', root).forEach(b => b.onclick = () => { Q.theme.set(b.dataset.th); Q.views.settings(['account']); });
         $('#rem', root).onchange = e => Cloud.setRemember(e.target.checked);
+        const da = $('#delAcct', root); if (da) da.onclick = async () => {
+          const mail = S.user.email; const r = await Q.ui.prompt({ title: 'Delete your account?', label: 'Type your e-mail address to confirm', placeholder: mail, ok: 'Delete my account' });
+          if (r === null) return; if (r.trim().toLowerCase() !== String(mail).toLowerCase()) return Q.ui.toast('The e-mail did not match. Nothing was deleted.', { tone: 'bad' });
+          try { await Cloud.deleteAccount(); } catch (e) { return Q.ui.toast(e.message || 'Could not delete the account. Check your connection and try again.', { tone: 'bad' }); }
+          try { Object.keys(localStorage).filter(k => k.indexOf('quoin:') === 0 && k.indexOf(S.user.id) > -1).forEach(k => localStorage.removeItem(k)); localStorage.removeItem('quoin:last'); } catch (e) { /* ignore */ }
+          store.unload(); location.hash = ''; location.reload();
+        };
       } };
     }
   };
 
   Q.views.settings = rest => {
-    const key = panels[rest[0]] ? rest[0] : null; Q.setTitle('Settings');
-    const nav = h`<nav class="snav" aria-label="Settings">${SECTIONS.map(s => h`<a href="#/settings/${s[0]}" ${s[0] === key ? raw('aria-current="page"') : ''}>${ic(s[2])}${s[1]}</a>`)}</nav>`;
+    const vis = visible(), key = panels[rest[0]] && vis.some(x => x[0] === rest[0]) ? rest[0] : null; Q.setTitle('Settings');
+    const nav = h`<nav class="snav" aria-label="Settings">${vis.map(s => h`<a href="#/settings/${s[0]}" ${s[0] === key ? raw('aria-current="page"') : ''}>${ic(s[2])}${s[1]}</a>`)}</nav>`;
     if (!key) {
-      if (innerWidth >= 860) return Q.nav('#/settings/business');
-      $('#view').innerHTML = h`<div class="page-h"><div><h2>Settings</h2></div></div><div class="list">${SECTIONS.map(s => h`<a class="row" href="#/settings/${s[0]}"><span class="lead"><span class="ic-tile">${ic(s[2])}</span><div class="t">${s[1]}</div></span>${ic('chev')}</a>`)}</div>`.s; return;
+      if (innerWidth >= 860) return Q.nav('#/settings/' + vis[0][0]);
+      $('#view').innerHTML = h`<div class="page-h"><div><h2>Settings</h2></div></div><div class="list">${vis.map(s => h`<a class="row" href="#/settings/${s[0]}"><span class="lead"><span class="ic-tile">${ic(s[2])}</span><div class="t">${s[1]}</div></span>${ic('chev')}</a>`)}</div>`.s; return;
     }
-    const p = panels[key](), title = SECTIONS.find(s => s[0] === key)[1];
+    const p = panels[key](), title = vis.find(s => s[0] === key)[1];
     $('#view').innerHTML = h`${innerWidth < 860 ? h`<a class="backlink" href="#/settings">${ic('back')}Settings</a>` : ''}<div class="page-h"><div><h2>${title}</h2></div></div><div class="settings">${innerWidth >= 860 ? nav : ''}<div class="panel" id="panel">${p.el}</div></div>`.s;
     p.mount($('#panel'));
   };

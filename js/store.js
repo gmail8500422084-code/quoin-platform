@@ -9,7 +9,7 @@
   const on = (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); };
   const emit = (ev, a) => (listeners[ev] || []).forEach(fn => { try { fn(a); } catch (e) { console.error(e); } });
 
-  const S = { user: null, workspaces: [], activeId: null, notes: {}, shareSeen: {}, status: 'local', statusMsg: '' };
+  const S = { user: null, workspaces: [], activeId: null, notes: {}, shareSeen: {}, activity: {}, status: 'local', statusMsg: '' };
   const cacheKey = () => 'quoin:v2:' + S.user.id;
 
   /* ---------- normalising (also upgrades records from the old app) ---------- */
@@ -33,7 +33,7 @@
   /* ---------- local cache ---------- */
   const persist = Q.debounce(() => {
     if (!S.user) return;
-    try { localStorage.setItem(cacheKey(), JSON.stringify({ workspaces: S.workspaces, activeId: S.activeId, notes: S.notes, shareSeen: S.shareSeen })); if (!S.user.guest) localStorage.setItem('quoin:last', JSON.stringify({ id: S.user.id, email: S.user.email, name: S.user.name })); }
+    try { localStorage.setItem(cacheKey(), JSON.stringify({ workspaces: S.workspaces.map(w => ({ ...w, suspended: undefined })), activeId: S.activeId, notes: S.notes, shareSeen: S.shareSeen, activity: S.user.guest ? S.activity : undefined })); if (!S.user.guest) localStorage.setItem('quoin:last', JSON.stringify({ id: S.user.id, email: S.user.email, name: S.user.name })); }
     catch (e) { setStatus('error', 'This device is out of storage space. Export a backup from Settings.'); }
   }, 250);
 
@@ -41,24 +41,51 @@
 
   /* ---------- session ---------- */
   function load(user) {
-    S.user = user; S.workspaces = []; S.activeId = null; S.notes = {}; S.shareSeen = {};
+    S.user = user; S.workspaces = []; S.activeId = null; S.notes = {}; S.shareSeen = {}; S.activity = {}; snaps = {};
     try {
       const c = JSON.parse(localStorage.getItem(cacheKey()) || 'null');
-      if (c) { S.workspaces = (c.workspaces || []).map(w => ({ ...w, profile: normProfile(w.profile), data: normData(w.data) })); S.activeId = c.activeId; S.notes = c.notes || {}; S.shareSeen = c.shareSeen || {}; }
+      if (c) { S.workspaces = (c.workspaces || []).map(w => ({ ...w, profile: normProfile(w.profile), data: normData(w.data) })); S.activeId = c.activeId; S.notes = c.notes || {}; S.shareSeen = c.shareSeen || {}; S.activity = c.activity || {}; }
     } catch (e) { /* corrupt cache is ignored; cloud copy wins */ }
     if (!S.workspaces.some(w => w.id === S.activeId)) S.activeId = S.workspaces[0] ? S.workspaces[0].id : null;
-    if (!S.shareSeen.__since) S.shareSeen.__since = new Date().toISOString();   // replies older than this device's first visit are not announced
+    if (!S.shareSeen.__since) S.shareSeen.__since = new Date().toISOString();
+    S.workspaces.forEach(w => { snaps[w.id] = snapOf(w.data); });   // replies older than this device's first visit are not announced
     setStatus(Cloud.configured && !user.guest ? 'saved' : 'local');
   }
   function unload() { persist.flush(); S.user = null; S.workspaces = []; S.activeId = null; emit('change'); }
 
   const ws = () => S.workspaces.find(w => w.id === S.activeId) || null;
-  const canEdit = () => { const w = ws(); return !!w && (w.role === 'owner' || w.role === 'editor'); };
-  const isOwner = () => { const w = ws(); return !!w && w.role === 'owner'; };
+  const canEdit = () => !!ws() && Q.access.anyEdit();
+  const isOwner = () => !!ws() && Q.access.can('team.edit');
 
   /* ---------- mutations ---------- */
-  function touch(w) { w = w || ws(); if (!w) return; w.dirty = true; w.name = w.profile.biz || w.name || 'My business'; persist(); emit('change'); syncSoon(); }
-  function addWorkspace(name, profile, data) { const w = mkWs(name, profile, data); S.workspaces.push(w); S.activeId = w.id; persist(); emit('change'); syncSoon(); return w; }
+  /* ---------- activity history for guest mode (signed-in users get it from the database) ---------- */
+  const AREA_ENT = { quotes: 'quote', invoices: 'invoice', purchases: 'purchase', clients: 'client', vendors: 'vendor', catalog: 'item' };
+  let snaps = {};
+  const strip = x => { const c = { ...x }; delete c.share; delete c.payReported; return JSON.stringify(c); };
+  const snapOf = data => { const m = {}; Object.keys(AREA_ENT).forEach(k => { m[k] = {}; (data[k] || []).forEach(x => { if (x && x.id) m[k][x.id] = strip(x); }); }); return m; };
+  Q.labelOf = (e, fallback) => [e.no, e.name || e.client || e.v || e.cat || e.desc].filter(Boolean).join(' · ') || fallback || '';
+  function logLocal(w) {
+    if (!S.user || !S.user.guest) return;
+    const now = snapOf(w.data), old = snaps[w.id]; snaps[w.id] = now; if (!old) return;
+    const list = S.activity[w.id] = S.activity[w.id] || [], add = (action, ent, id, label, detail) => list.unshift({ id: Q.uid(), at: new Date().toISOString(), actor: 'You (guest)', action, entity: ent, entity_id: id, label, detail: detail || null });
+    let n = 0, total = 0;
+    Object.keys(AREA_ENT).forEach(k => {
+      const ent = AREA_ENT[k], by = id => (w.data[k] || []).find(x => x && x.id === id);
+      Object.keys(now[k]).forEach(id => {
+        const a = old[k][id], b = now[k][id]; if (a === b) return; total++; if (n >= 40) return; n++;
+        const e = by(id) || {}; let det = null;
+        if (a !== undefined) { const o = JSON.parse(a); if (o.status !== e.status) det = 'Status: ' + (o.status || 'none') + ' → ' + (e.status || 'none'); else if (JSON.stringify(o.pay) !== JSON.stringify(e.pay)) det = 'Payment details changed'; }
+        add(a === undefined ? 'created' : 'edited', ent, id, Q.labelOf(e, id), det);
+      });
+      Object.keys(old[k]).forEach(id => { if (now[k][id] !== undefined) return; total++; if (n >= 40) return; n++; add('deleted', ent, id, Q.labelOf(JSON.parse(old[k][id]), id)); });
+    });
+    if (total > n) add('edited', 'summary', null, '…and ' + (total - n) + ' more changes');
+    S.activity[w.id] = list.slice(0, 300);
+  }
+  const localActivity = () => { const w = ws(); return w ? (S.activity[w.id] || []) : []; };
+
+  function touch(w) { w = w || ws(); if (!w) return; w.dirty = true; logLocal(w); w.name = w.profile.biz || w.name || 'My business'; persist(); emit('change'); syncSoon(); }
+  function addWorkspace(name, profile, data) { const w = mkWs(name, profile, data); S.workspaces.push(w); snaps[w.id] = snapOf(w.data); S.activeId = w.id; persist(); emit('change'); syncSoon(); return w; }
   function switchTo(id) { if (S.workspaces.some(w => w.id === id)) { S.activeId = id; persist(); emit('change'); pullActive(); } }
   async function removeWorkspace(id) {
     const w = S.workspaces.find(x => x.id === id); if (!w) return;
@@ -71,7 +98,8 @@
     const w = ws(); if (!w) return; const l = S.notes[w.id] = S.notes[w.id] || [];
     l.unshift({ id: Q.uid(), title, detail, type: type || 'info', date: new Date().toISOString(), read: false }); S.notes[w.id] = l.slice(0, 100); persist(); emit('notes');
   }
-  const notes = () => { const w = ws(); return w ? (S.notes[w.id] || []) : []; };
+  const NOTE_AREA = { quote: 'quotes', invoice: 'invoices', purchase: 'purchases', warranty: 'purchases' };
+  const notes = () => { const w = ws(); return w ? (S.notes[w.id] || []).filter(n => !NOTE_AREA[n.type] || Q.access.canView(NOTE_AREA[n.type])) : []; };
 
   /* ---------- sync ---------- */
   let syncing = false, again = false;
@@ -89,6 +117,7 @@
         if (!w.cloud) { const r = await Cloud.createWorkspace(snap); w.cloud = true; w.rev = r.rev; }
         else {
           if (w.role === 'viewer') { w.dirty = false; continue; }
+          if (w.suspended) continue;
           const r = await Cloud.pushWorkspace(snap);
           if (r.ok) w.rev = r.rev;
           else if (r.conflict) { w.conflict = r.remote; setStatus('conflict'); emit('conflict', w); continue; }
@@ -107,12 +136,13 @@
     try {
       await Cloud.claimInvites();
       const remote = await Cloud.listWorkspaces(), seen = new Set();
+      await Promise.all(remote.map(async r => { r.suspended = await Cloud.suspensionOf(r.id); }));
       remote.forEach(r => {
         seen.add(r.id); const l = S.workspaces.find(w => w.id === r.id);
-        const incoming = { id: r.id, name: r.name, profile: normProfile(r.profile), data: normData(r.data), rev: r.rev, cloud: true, dirty: false, role: r.role };
+        const incoming = { id: r.id, name: r.name, profile: normProfile(r.profile), data: normData(r.data), rev: r.rev, cloud: true, dirty: false, role: r.role, suspended: r.suspended || null };
         if (!l) S.workspaces.push(incoming);
         else if (!l.dirty) Object.assign(l, incoming, { conflict: null });
-        else { l.role = r.role; if (r.rev > l.rev) { l.conflict = { id: r.id, name: r.name, profile: r.profile, data: r.data, rev: r.rev }; emit('conflict', l); } }
+        else { l.role = r.role; l.suspended = r.suspended || null; if (r.rev > l.rev) { l.conflict = { id: r.id, name: r.name, profile: r.profile, data: r.data, rev: r.rev }; emit('conflict', l); } }
       });
       S.workspaces = S.workspaces.filter(w => !w.cloud || seen.has(w.id));
       if (!S.workspaces.some(w => w.id === S.activeId)) S.activeId = S.workspaces[0] ? S.workspaces[0].id : null;
@@ -123,6 +153,7 @@
   async function pullActive() {
     const w = ws(); if (!w || !w.cloud || !Cloud.ready || syncing || (S.user && S.user.guest)) return;
     try {
+      const sus = await Cloud.suspensionOf(w.id); if (!!sus !== !!w.suspended) { w.suspended = sus || null; emit('change'); }
       const rev = await Cloud.workspaceRev(w.id); if (rev == null || rev <= w.rev) { if (w.dirty) flush(); return; }
       const r = await Cloud.fetchWorkspace(w.id); if (!r) return;
       if (!w.dirty) { Object.assign(w, { name: r.name, profile: normProfile(r.profile), data: normData(r.data), rev: r.rev }); persist(); emit('change'); emit('remote-update'); }
@@ -139,8 +170,8 @@
 
   /* ---------- share links: pick up client / vendor responses ---------- */
   async function refreshShares() {
-    const w = ws(); if (!w || !w.cloud || !Cloud.ready || (S.user && S.user.guest)) return [];
-    let rows; try { rows = await Cloud.listShares(w.id); } catch (e) { return []; }
+    const w = ws(), guest = !!(S.user && S.user.guest); if (!w || (!guest && (!w.cloud || !Cloud.ready))) return [];
+    let rows; try { rows = guest ? Q.demo.listShares(w.id) : await Cloud.listShares(w.id); } catch (e) { return []; }
     const changed = []; let mut = false;
     rows.forEach(r => {
       const list = r.kind === 'quote' ? w.data.quotes : r.kind === 'invoice' ? w.data.invoices : w.data.purchases;
@@ -155,8 +186,8 @@
           const label = { accepted: 'accepted', declined: 'declined', changes: 'asked for changes to', payment_reported: 'reported a payment for', acknowledged: 'confirmed' }[r.status] || 'responded to';
           notify(who + ' ' + label + ' ' + (d.no || 'a document'), (r.response && r.response.note) || '', r.kind);
         }
-        if (r.kind === 'quote' && ['accepted', 'declined', 'changes'].includes(r.status) && d.status !== r.status) { d.status = r.status; mut = true; }
-        if (r.kind === 'purchase' && ['acknowledged', 'declined'].includes(r.status) && d.status !== r.status) { d.status = r.status; mut = true; }
+        if (r.kind === 'quote' && ['accepted', 'declined', 'changes'].includes(r.status) && d.status !== r.status && Q.access.has('quotes.edit', w.role)) { d.status = r.status; mut = true; }
+        if (r.kind === 'purchase' && ['acknowledged', 'declined'].includes(r.status) && d.status !== r.status && Q.access.has('purchases.edit', w.role)) { d.status = r.status; mut = true; }
         if (r.kind === 'invoice' && r.status === 'payment_reported') d.payReported = (r.response && r.response.note) || 'Payment reported';
       }
     });
@@ -190,5 +221,5 @@
   setInterval(() => { if (S.user && document.visibilityState === 'visible') { pullActive(); } }, 60000);
   window.addEventListener('pagehide', () => persist.flush());
 
-  Q.store = { S, on, emit, load, unload, ws, canEdit, isOwner, touch, addWorkspace, switchTo, removeWorkspace, notify, notes, flush, pullAll, pullActive, resolve, refreshShares, legacyFound, importLegacy, retireLegacy, exportJson, importJson, normDoc, normItem, TERMS, PROFILE_DEFAULT, setStatus, persist };
+  Q.store = { S, localActivity, on, emit, load, unload, ws, canEdit, isOwner, touch, addWorkspace, switchTo, removeWorkspace, notify, notes, flush, pullAll, pullActive, resolve, refreshShares, legacyFound, importLegacy, retireLegacy, exportJson, importJson, normDoc, normItem, TERMS, PROFILE_DEFAULT, setStatus, persist };
 })();

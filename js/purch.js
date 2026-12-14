@@ -36,7 +36,7 @@
   }
 
   function detail(p) {
-    Q.setTitle('Purchases', p.no || p.cat || 'Purchase'); const biz = Q.biz(), s = Q.docStatus('purchase', p), edit = Q.can(), sh = p.share && !p.share.revoked ? p.share : null, resp = sh && sh.response;
+    Q.setTitle('Purchases', p.no || p.cat || 'Purchase'); const biz = Q.biz(), s = Q.docStatus('purchase', p), edit = Q.can('purchases'), sh = p.share && !p.share.revoked ? p.share : null, resp = sh && sh.response;
     $('#view').innerHTML = h`<a class="backlink" href="#/purchases">${ic('back')}Purchases</a><div class="page-h"><div><h2>${p.cat || 'Purchase'} <span class="badge ${s.tone}">${s.label}</span></h2><p>${p.v || 'No vendor'} · ${inr(p.amt)}</p></div></div>
       <div class="actions"><button class="btn ok" id="aShare" type="button" data-edit>${ic('share')}Send to vendor</button><button class="btn sec" id="aPrint" type="button">${ic('print')}Print / PDF</button>${edit ? h`<button class="btn sec" id="aEdit" type="button">${ic('edit')}Edit</button><button class="btn sec icon" id="aDel" type="button" aria-label="Delete">${ic('trash')}</button>` : ''}</div>
       <div class="docpage"><div>${Q.paperPurchase(p, biz)}</div><div class="aside"><div class="card"><h3>Order status</h3><label class="field" style="margin-top:10px"><span class="sr">Status</span><select id="stSel" ${edit ? '' : 'disabled'}>${[['ordered', 'Ordered'], ['acknowledged', 'Vendor confirmed'], ['received', 'Received'], ['paid', 'Paid']].map(o => h`<option value="${o[0]}" ${s.key === o[0] ? 'selected' : ''}>${o[1]}</option>`)}</select></label></div>
@@ -54,7 +54,7 @@
   }
 
   function sheet(p) {
-    if (!Q.guardWrite()) return; const D = Q.data(), isNew = !p, biz = Q.biz(), today = Q.today(), w = (p && p.warranty) || {};
+    if (!Q.guardWrite('purchases')) return; const D = Q.data(), isNew = !p, biz = Q.biz(), today = Q.today(), w = (p && p.warranty) || {};
     const v = p ? { ...p } : { date: today, cat: 'Materials', status: 'received', taxPct: 18, discPct: 0 };
     if (!p && Q.prefillPurchase) { Object.assign(v, Q.prefillPurchase); Q.prefillPurchase = null; }
     const base = p ? (p.base != null ? p.base : p.amt) : (v.base || '');

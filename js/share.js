@@ -27,7 +27,7 @@
     if (r.key !== 'ok') return;
     const f = r.form.elements, extra = {}; if (f.eta && f.eta.value) extra.expected = f.eta.value; if (f.ref && f.ref.value) extra.reference = f.ref.value;
     try {
-      const res = await Cloud.respondShare(token, action, f.note.value.trim() + (extra.reference ? (f.note.value.trim() ? '\n' : '') + 'Payment reference: ' + extra.reference : ''), f.name.value.trim(), extra);
+      const res = await (Q.demo && Q.demo.isDemoToken(token) ? Q.demo : Cloud).respondShare(token, action, f.note.value.trim() + (extra.reference ? (f.note.value.trim() ? '\n' : '') + 'Payment reference: ' + extra.reference : ''), f.name.value.trim(), extra);
       if (!res || !res.ok) { Q.ui.toast(res && res.error === 'already_final' ? 'This quotation was already accepted.' : 'This link is no longer available.', { tone: 'bad' }); return; }
       share.status = action; share.responded_at = new Date().toISOString(); share.response = { action, note: f.note.value.trim(), name: f.name.value.trim(), at: share.responded_at, extra };
       Q.ui.toast('Thank you. Your reply has been sent.'); render();
@@ -63,9 +63,11 @@
 
   async function boot() {
     if (!token || token.length < 32) return gone('This link is not complete', 'Please open the full link you were sent, or ask the sender to share it again.');
-    if (!Cloud.configured || !Cloud.init({ persist: false })) return gone('Cannot open this page', 'This site is not connected yet. Please contact the sender.');
+    const isDemo = Q.demo && Q.demo.isDemoToken(token);
+    if (isDemo) document.body.insertAdjacentHTML('afterbegin', '<div class="trial" role="note">Trial preview. This is how your client sees it. Nothing is sent anywhere.</div>');
+    if (!isDemo && (!Cloud.configured || !Cloud.init({ persist: false }))) return gone('Cannot open this page', 'This site is not connected yet. Please contact the sender.');
     try {
-      const r = await Cloud.getShare(token);
+      const r = await (isDemo ? Q.demo : Cloud).getShare(token);
       if (!r || !r.snapshot) return gone('This link is no longer available', 'The sender may have stopped sharing it, or it has expired. Please ask them to send it again.');
       share = r; render(); $('#main').focus({ preventScroll: true });
     } catch (e) { gone('Could not load this page', e.offline ? 'You seem to be offline. Please check your connection and reload.' : e.message); }

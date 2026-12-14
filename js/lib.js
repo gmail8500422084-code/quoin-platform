@@ -27,7 +27,7 @@
   const n = v => { const x = parseFloat(v); return Number.isFinite(x) ? x : 0; };
   Q.n = n;
   Q.round2 = x => Math.round((x + Number.EPSILON) * 100) / 100;
-  Q.inr = (v, fixed) => '₹' + n(v).toLocaleString('en-IN', fixed ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 2 });
+  Q.inr = (v, fixed) => { const x = Q.round2(n(v)); return '₹' + x.toLocaleString('en-IN', fixed || x % 1 ? { minimumFractionDigits: 2, maximumFractionDigits: 2 } : { maximumFractionDigits: 0 }); };
   Q.compact = v => {
     const x = n(v), a = Math.abs(x);
     if (a >= 1e7) return '₹' + (x / 1e7).toFixed(2).replace(/\.?0+$/, '') + ' Cr';
@@ -162,7 +162,8 @@
     const rows = (d.items || []).map((it, idx) => {
       const extra = cfs.map(f => (it.custom && it.custom[f.key] !== undefined && it.custom[f.key] !== '') ? f.label + ': ' + it.custom[f.key] : '').filter(Boolean).join('  ·  ');
       const size = biz.amountFormula ? '' : it.u === 'sqft' ? h`${n(it.w)} × ${n(it.h)} ft<br><small>${Q.round2(n(it.w) * n(it.h))} sqft</small>` : 'piece';
-      return h`<tr><td class="c">${idx + 1}</td><td>${it.d || '—'}${extra ? h`<br><small>${extra}</small>` : ''}</td><td>${size}</td><td class="r">${n(it.q)}</td><td class="r">${Q.inr(it.r, 1)}</td><td class="r">${Q.inr(Q.itemAmount(it, biz), 1)}</td></tr>`;
+      const sizeTxt = !biz.amountFormula && it.u === 'sqft' ? n(it.w) + ' × ' + n(it.h) + ' ft · ' + Q.round2(n(it.w) * n(it.h)) + ' sqft' : '';
+      return h`<tr><td class="c">${idx + 1}</td><td>${it.d || '—'}${sizeTxt ? h`<small class="sm-only">${sizeTxt}</small>` : ''}${extra ? h`<br><small>${extra}</small>` : ''}</td><td class="sz">${size}</td><td class="r">${n(it.q)}</td><td class="r">${Q.inr(it.r, 1)}</td><td class="r">${Q.inr(Q.itemAmount(it, biz), 1)}</td></tr>`;
     });
     const bank = lines([biz.bankName && 'Bank: ' + biz.bankName, biz.bankAcc && 'A/c: ' + biz.bankAcc, biz.bankIfsc && 'IFSC: ' + biz.bankIfsc, biz.upi && 'UPI: ' + biz.upi]);
     return h`<article class="paper" data-kind="${kind}">
@@ -172,7 +173,7 @@
         <div><small>${isQ ? 'Prepared for' : 'Billed to'}</small><h3>${d.client || '—'}</h3>${party.length ? h`<p>${party.map(x => h`${x}<br>`)}</p>` : ''}</div>
         <div class="p-meta"><div><span>Date</span><b>${Q.fmtDate(d.date)}</b></div>${d.due ? h`<div><span>${isQ ? 'Valid until' : 'Due date'}</span><b>${Q.fmtDate(d.due)}</b></div>` : ''}${biz.fyLabel ? h`<div><span>Financial year</span><b>${biz.fyLabel}</b></div>` : ''}</div>
       </section>
-      <div class="p-tablewrap"><table class="p-table"><thead><tr><th class="c">#</th><th>Description</th><th>Size</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${rows.length ? rows : h`<tr><td colspan="6" class="c">No items</td></tr>`}</tbody></table></div>
+      <div class="p-tablewrap"><table class="p-table"><thead><tr><th class="c">#</th><th>Description</th><th class="sz">Size</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${rows.length ? rows : h`<tr><td colspan="6" class="c">No items</td></tr>`}</tbody></table></div>
       <section class="p-foot">
         <div class="p-notes">
           <p class="p-words"><small>Amount in words</small>${Q.amountWords(T.t)}</p>

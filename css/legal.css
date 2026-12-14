@@ -1,0 +1,14 @@
+:root { --bg:#f3f5f9; --card:#fff; --ink:#0e1a2b; --mute:#5b6678; --line:#dde3ec; --or:#c2410c; --link:#0b6f66; }
+@media (prefers-color-scheme: dark) { :root { --bg:#0b1422; --card:#121e30; --ink:#eaf0f8; --mute:#9aa8bd; --line:#24344c; --or:#ff7a3d; --link:#4fd1c0; } }
+* { box-sizing: border-box; } html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.65 "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 64px; }
+.bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0 18px; }
+.bar a.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; font: 800 22px "Bricolage Grotesque", system-ui, sans-serif; }
+.bar img { width: 34px; height: 34px; border-radius: 9px; }
+.bar nav { display: flex; gap: 14px; font-size: 14px; } a { color: var(--link); }
+article { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 26px 22px; }
+h1 { font: 800 30px/1.15 "Bricolage Grotesque", system-ui, sans-serif; margin: 0 0 4px; } h2 { font: 700 20px/1.25 "Bricolage Grotesque", system-ui, sans-serif; margin: 28px 0 6px; }
+.meta { color: var(--mute); margin: 0 0 18px; font-size: 14px; } p, li { max-width: 68ch; } ul { padding-left: 20px; }
+.note { background: color-mix(in srgb, var(--or) 10%, transparent); border: 1px solid color-mix(in srgb, var(--or) 35%, var(--line)); border-radius: 12px; padding: 12px 14px; margin: 16px 0; }
+footer { color: var(--mute); font-size: 14px; text-align: center; margin-top: 22px; }

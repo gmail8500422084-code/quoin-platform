@@ -13,7 +13,7 @@
     const offer = a => { chips.innerHTML = (a || []).map(x => '<button class="chip" type="button">' + Q.esc(x) + '</button>').join(''); chips.querySelectorAll('button').forEach(b => b.onclick = () => { say('u', b.textContent); flow(b.textContent); }); };
     const ask = (qs, done) => { st = { step: 'ask', qs, i: 0, done }; next(); };
     const next = () => { const q = st.qs[st.i]; say('b', q[1]); offer(q[2]); };
-    const topics = () => Q.can() ? ['New quotation', 'New invoice', 'New purchase', 'How much is pending?', 'Profit so far'] : ['How much is pending?', 'Profit so far'];
+    const topics = () => [Q.can('quotes') && 'New quotation', Q.can('invoices') && 'New invoice', Q.can('purchases') && 'New purchase', Q.access.canView('payments') && 'How much is pending?', Q.access.canView('analytics') && 'Profit so far'].filter(Boolean);
     const greet = () => { say('b', 'Hi, what would you like to do?'); st = { step: 'topic' }; bd = {}; offer(topics()); };
     const details = () => { say('b', 'Now tell me about the job.'); ask([['desc', 'What is the work? (for example ACP sign board)'], ['w', 'Width in feet?'], ['h', 'Height in feet?'], ['r', 'Rate per square foot (₹)?'], ['q', 'Quantity?']], finish); };
     function finish() {

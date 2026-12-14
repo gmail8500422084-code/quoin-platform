@@ -129,7 +129,7 @@ img { max-width: 100%; }
 .p-table th { text-align: left; background: #eef2f7; padding: 9px 10px; font-size: 11.5px; letter-spacing: .02em; color: #3b4a5f; }
 .p-table td { padding: 10px; border-bottom: 1px solid var(--pl); vertical-align: top; }
 .p-table .r { text-align: right; font-variant-numeric: tabular-nums; } .p-table .c { text-align: center; width: 36px; color: var(--pm); }
-.p-table td small { font-weight: 400; }
+.p-table td small { font-weight: 400; } .p-table .sm-only { display: none; }
 .p-foot { display: grid; grid-template-columns: 1fr minmax(230px, 300px); gap: 28px; padding-top: 18px; }
 .p-notes { display: grid; gap: 14px; align-content: start; min-width: 0; }
 .p-notes small { display: block; margin-bottom: 3px; }
@@ -146,7 +146,7 @@ img { max-width: 100%; }
 @container (max-width: 620px) {
   .p-parties, .p-foot { grid-template-columns: 1fr; gap: 16px; }
   .p-type { text-align: left; margin-left: 0; }
-  .p-table { min-width: 0; font-size: 12px; } .p-table th, .p-table td { padding: 7px 5px; }
+  .p-table { min-width: 0; font-size: 12px; } .p-table th, .p-table td { padding: 7px 4px; } .p-table .sz, .p-table .c { display: none; } .p-table .sm-only { display: block; margin-top: 2px; } .p-table td.r { white-space: nowrap; }
   .p-brand h2 { font-size: 18px; } .p-brand img, .p-mark { width: 46px; height: 46px; }
 }
 

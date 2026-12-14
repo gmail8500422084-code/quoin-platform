@@ -54,3 +54,11 @@ Inventory/stock, a CRM pipeline, automatic reminders, a Quoin Admin role, a per-
 4. Razorpay payment links and WhatsApp Business API for automatic reminders.
 5. Recurring invoices; server-side PDF.
 6. If the team grows, move from one JSON blob to proper tables.
+
+
+## v3.0: the four features you asked for
+1. **Finer staff roles:** Editor, Sales, Accountant, Viewer (plus Owner). Enforced in the screens and again in the database.
+2. **Staff activity history:** who changed what, written by the database, owner-only.
+3. **Client and vendor portal:** `/portal.html`, sign in once and see all documents sent to your e-mail.
+4. **Quoin Admin:** platform overview and suspend/restore, counts only, every action logged.
+Setup steps, limits and the admin SQL are in `docs/ROLES-AND-ADMIN.md`.

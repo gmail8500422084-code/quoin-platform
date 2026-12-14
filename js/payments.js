@@ -41,7 +41,7 @@
       <h3 style="margin:18px 0 8px">Waiting to be paid</h3>${pend.length ? h`<div class="list">${pend.map(r => row(r, true))}</div>` : h`<div class="list"><div class="empty"><p>Nothing is waiting. Every invoice part is paid.</p></div></div>`}
       <h3 style="margin:22px 0 8px">Received</h3>${got.length ? h`<div class="list">${got.slice(0, 15).map(r => row(r, false))}</div>` : h`<div class="list"><div class="empty"><p>No payments received yet.</p></div></div>`}
       ${note('Split an invoice into parts (advance, balance) in the invoice editor. Amounts are in rupees.')}`,
-      bind() { $$('[data-mp]').forEach(btn => btn.onclick = () => { if (!Q.guardWrite()) return; const [id, i] = btn.dataset.mp.split(':'), d = D().invoices.find(x => x.id === id); if (!d) return; const p = d.pay[+i]; p.paid = true; p.paidOn = Q.today(); store.touch(); Q.ui.toast(d.no + ' · ' + p.n + ' marked paid.'); Q.views.payments([]); }); } };
+      bind() { $$('[data-mp]').forEach(btn => btn.onclick = () => { if (!Q.guardWrite('payments')) return; const [id, i] = btn.dataset.mp.split(':'), d = D().invoices.find(x => x.id === id); if (!d) return; const p = d.pay[+i]; p.paid = true; p.paidOn = Q.today(); store.touch(); Q.ui.toast(d.no + ' · ' + p.n + ' marked paid.'); Q.views.payments([]); }); } };
   }
 
   /* ---------- GST ---------- */
@@ -68,8 +68,8 @@
       <div class="actions" style="margin-top:14px"><button class="btn sec" type="button" id="gCsv">${ic('download')}Download for your CA (CSV)</button></div>
       ${note('These figures are estimates worked out from your records, to help you prepare returns. Quoin does not file with the GST portal. Purchase credit assumes every purchase is eligible. Please confirm with your CA.')}`,
       bind() {
-        $$('[data-file]').forEach(b => b.onclick = async () => { if (!Q.guardWrite()) return; const key = b.dataset.file; if (!await Q.ui.confirm({ title: 'Mark ' + monthName(key) + ' as filed?', body: 'Use this after you have filed your GST returns for the month. Its invoices will show "GST filed".', ok: 'Mark as filed' })) return; const w2 = store.ws(); w2.data.gstFiled = w2.data.gstFiled || {}; w2.data.gstFiled[key] = { at: Q.today() }; store.touch(); Q.views.payments([]); });
-        $$('[data-unfile]').forEach(b => b.onclick = () => { if (!Q.guardWrite()) return; const w2 = store.ws(); delete w2.data.gstFiled[b.dataset.unfile]; store.touch(); Q.views.payments([]); });
+        $$('[data-file]').forEach(b => b.onclick = async () => { if (!Q.guardWrite('payments')) return; const key = b.dataset.file; if (!await Q.ui.confirm({ title: 'Mark ' + monthName(key) + ' as filed?', body: 'Use this after you have filed your GST returns for the month. Its invoices will show "GST filed".', ok: 'Mark as filed' })) return; const w2 = store.ws(); w2.data.gstFiled = w2.data.gstFiled || {}; w2.data.gstFiled[key] = { at: Q.today() }; store.touch(); Q.views.payments([]); });
+        $$('[data-unfile]').forEach(b => b.onclick = () => { if (!Q.guardWrite('payments')) return; const w2 = store.ws(); delete w2.data.gstFiled[b.dataset.unfile]; store.touch(); Q.views.payments([]); });
         $('#gCsv').onclick = () => { const out = [['Month', 'Invoice', 'Date', 'Client', 'GSTIN', 'Taxable value', 'GST', 'Total', 'GST filed']]; rows.forEach(r => r.inv.forEach(d => { const t = T(d); out.push([r.key, d.no, d.date, d.client, d.contactGstin || '', Q.round2(t.s - t.ds), d.gst ? t.tx : 0, t.t, r.f ? 'Yes, ' + r.f.at : 'No']); })); Q.ui.download('quoin-gst-' + y + '-' + (y + 1) + '.csv', '﻿' + Q.ui.csv(out), 'text/csv;charset=utf-8'); Q.ui.toast('Downloaded.'); };
       } };
   }
@@ -88,8 +88,8 @@
       ${pur.length ? h`<div class="list">${pur.map(p => { const late = !p.tds.done && today > dueDep(p.date); return h`<div class="row stack-m"><span class="lead"><span class="ic-tile ${p.tds.done ? 'ok' : late ? 'bad' : 'warn'}">${ic('cart')}</span><div><div class="t"><span><a href="#/purchases/${p.id}">${p.no || 'Purchase'}</a> · ${p.tds.sec && p.tds.sec !== 'other' ? p.tds.sec : 'TDS'} @ ${p.tds.rate}%</span>${late ? h` <span class="badge bad">Deposit overdue</span>` : ''}</div><div class="s">${p.v || 'Vendor'} · ${quarter(p.date)} · deposit by ${Q.fmtDate(dueDep(p.date))}</div></div></span><div class="amt num">${inr(pAmt(p))}<label class="check" style="justify-content:flex-end;margin-top:4px"><input type="checkbox" data-edit data-dep="${p.id}" ${p.tds.done ? 'checked' : ''}><span>Deposited</span></label></div></div>`; })}</div>` : h`<div class="list"><div class="empty"><p>No purchase has TDS in ${fyLabel(y)}. Add it when you create a purchase.</p></div></div>`}
       ${note('TDS rates and thresholds change. The rates offered here are common starting points you can edit. Please confirm with your CA. Quoin does not file TDS returns.')}`,
       bind() {
-        $$('[data-cert]').forEach(c => c.onchange = () => { if (!Q.guardWrite()) { c.checked = !c.checked; return; } const d = D().invoices.find(x => x.id === c.dataset.cert); if (d) { d.tds.cert = c.checked; store.touch(); Q.views.payments([]); } });
-        $$('[data-dep]').forEach(c => c.onchange = () => { if (!Q.guardWrite()) { c.checked = !c.checked; return; } const p = D().purchases.find(x => x.id === c.dataset.dep); if (p) { p.tds.done = c.checked; store.touch(); Q.views.payments([]); } });
+        $$('[data-cert]').forEach(c => c.onchange = () => { if (!Q.guardWrite('payments')) { c.checked = !c.checked; return; } const d = D().invoices.find(x => x.id === c.dataset.cert); if (d) { d.tds.cert = c.checked; store.touch(); Q.views.payments([]); } });
+        $$('[data-dep]').forEach(c => c.onchange = () => { if (!Q.guardWrite('payments')) { c.checked = !c.checked; return; } const p = D().purchases.find(x => x.id === c.dataset.dep); if (p) { p.tds.done = c.checked; store.touch(); Q.views.payments([]); } });
       } };
   }
 })();

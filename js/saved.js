@@ -4,16 +4,18 @@
   const Q = window.Q, { h, n, inr } = Q, { $, $$, ic } = Q.ui, store = Q.store;
   const TABS = [['quotes', 'Quotations'], ['invoices', 'Invoices'], ['purchases', 'Purchases'], ['clients', 'Clients'], ['vendors', 'Vendors']];
   const st = { tab: 'quotes', q: '' };
+  const tabs = () => TABS.filter(t => Q.access.canView(t[0]));
   const data = k => Q.data()[k] || [];
 
   Q.views.saved = rest => {
-    Q.setTitle('Saved Data'); if (rest && TABS.some(t => t[0] === rest[0])) st.tab = rest[0];
-    $('#view').innerHTML = h`<div class="page-h"><div><h2>Saved Data</h2><p>Every file you have saved, in one place.</p></div><button class="btn sec" id="sBackup" type="button">${ic('download')}Back up everything</button></div>
-      <div class="chips" role="group" aria-label="Type" style="margin-bottom:14px">${TABS.map(t => h`<button class="chip" type="button" data-tab="${t[0]}" aria-pressed="${st.tab === t[0]}">${t[1]} <em>${data(t[0]).length}</em></button>`)}</div>
+    Q.setTitle('Saved Data'); if (rest && tabs().some(t => t[0] === rest[0])) st.tab = rest[0];
+    if (!tabs().some(t => t[0] === st.tab)) st.tab = tabs()[0] ? tabs()[0][0] : 'quotes';
+    $('#view').innerHTML = h`<div class="page-h"><div><h2>Saved Data</h2><p>Every file you have saved, in one place.</p></div>${Q.access.can('backup.view') ? h`<button class="btn sec" id="sBackup" type="button">${ic('download')}Back up everything</button>` : ''}</div>
+      <div class="chips" role="group" aria-label="Type" style="margin-bottom:14px">${tabs().map(t => h`<button class="chip" type="button" data-tab="${t[0]}" aria-pressed="${st.tab === t[0]}">${t[1]} <em>${data(t[0]).length}</em></button>`)}</div>
       <div class="toolbar"><div class="search"><span>${ic('search')}</span><input id="sq" type="search" placeholder="Search saved ${TABS.find(t => t[0] === st.tab)[1].toLowerCase()}" value="${st.q}" aria-label="Search" autocomplete="off"></div><button class="btn sec" id="sCsv" type="button">${ic('download')}Download list (CSV)</button></div><div id="srows"></div>`.s;
     $$('[data-tab]').forEach(b => b.onclick = () => { st.tab = b.dataset.tab; st.q = ''; Q.views.saved([]); });
     $('#sq').oninput = e => { st.q = e.target.value; rows(); };
-    $('#sBackup').onclick = () => { const w = store.ws(); Q.ui.download('quoin-backup-' + Q.today() + '.json', store.exportJson(), 'application/json'); Q.ui.toast('Backup downloaded.'); };
+    const sb = $('#sBackup'); if (sb) sb.onclick = () => { Q.ui.download('quoin-backup-' + Q.today() + '.json', store.exportJson(), 'application/json'); Q.ui.toast('Backup downloaded.'); };
     $('#sCsv').onclick = csv; rows();
   };
 
