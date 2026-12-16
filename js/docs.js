@@ -137,7 +137,10 @@
     const rm = $('#aRemind'); if (rm) rm.onclick = () => {
       const url = sh ? shareUrl(sh.token) : '', c = contactOf(d), late = d.due && d.due < Q.today();
       const msg = `Hello ${d.client || ''},\nA gentle reminder about invoice ${d.no} from ${Q.biz().biz || 'us'}: ${inr(bal)} ${late ? 'was due on ' + Q.fmtDate(d.due) : 'is pending'}.${url ? '\nView and pay here: ' + url : ''}\nThank you!`;
-      window.open(Q.waLink(c.ph, msg), '_blank', 'noopener');
+      const subj = 'Payment reminder: invoice ' + d.no + ' from ' + (Q.biz().biz || 'us'), mail = c.mail || c.em || d.contactEm || '';
+      const sr = Q.ui.sheet({ title: 'Send payment reminder', body: h`<div class="menu"><a class="btn sec block" id="rMail" href="mailto:${mail}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(msg)}">${ic('mail')}E-mail${mail ? '' : ' (type the address in your mail app)'}</a><a class="btn sec block" id="rWa" target="_blank" rel="noopener" href="${Q.waLink(c.ph, msg)}">${ic('chat')}WhatsApp</a><button class="btn sec block" id="rCp" type="button">${ic('copy')}Copy message</button></div>` });
+      $('#rMail', sr.el).onclick = $('#rWa', sr.el).onclick = () => setTimeout(Q.ui.closeSheet, 200);
+      $('#rCp', sr.el).onclick = async () => { await Q.ui.copy(msg); Q.ui.closeSheet(); Q.ui.toast('Message copied.'); };
     };
     const more = $('#aMore'); if (more) more.onclick = () => {
       const sh2 = Q.ui.sheet({ title: d.no, body: h`<div class="menu"><button type="button" id="mDup">${ic('copy')}<span>Duplicate<small>Start a new ${M.one.toLowerCase()} from this one</small></span></button>${kind === 'quote' ? '' : h`<button type="button" id="mConv0" hidden></button>`}<button type="button" id="mDel">${ic('trash')}<span>Delete<small>You can undo straight after</small></span></button></div>` });

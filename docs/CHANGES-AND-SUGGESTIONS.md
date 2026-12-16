@@ -76,3 +76,6 @@ Setup steps, limits and the admin SQL are in `docs/ROLES-AND-ADMIN.md`.
 - Quotations "waiting for a decision" no longer counts drafts.
 - Settings -> Backup: monthly GST sales register (CSV) for your CA.
 - Client page and portal are more compact.
+
+## v3.1.1
+- "Send payment reminder" now lets you choose E-mail, WhatsApp or Copy message.
