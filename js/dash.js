@@ -28,7 +28,7 @@
     const overdue = unpaid.filter(d => d.due && d.due < today), soon = unpaid.filter(d => d.due && d.due >= today && Q.daysBetween(today, d.due) <= 7), later = unpaid.filter(d => !overdue.includes(d) && !soon.includes(d));
     const sum = a => a.reduce((s, d) => s + bal(d), 0), owed = sum(unpaid), pct = x => owed ? (sum(x) / owed * 100) : 0;
     const month = today.slice(0, 7), recvMonth = inv.filter(d => (d.date || '').startsWith(month)).reduce((a, d) => a + Q.paidAmt(d, b), 0);
-    const openQ = D.quotes.filter(d => ['draft', 'sent', 'changes'].includes(Q.docStatus('quote', d, b).key)), openQV = openQ.reduce((a, d) => a + T(d).t, 0);
+    const openQ = D.quotes.filter(d => ['sent', 'changes'].includes(Q.docStatus('quote', d, b).key)), openQV = openQ.reduce((a, d) => a + T(d).t, 0);
     const buyMonth = D.purchases.filter(p => (p.date || '').startsWith(month)).reduce((a, p) => a + n(p.amt), 0);
 
     const todo = [];

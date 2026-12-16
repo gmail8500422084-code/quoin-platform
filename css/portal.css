@@ -31,3 +31,6 @@
 .alert.warn { background: var(--warn-soft); color: var(--warn); }
 .linkbtn { background: none; border: 0; padding: 4px 0; color: var(--tl); font-weight: 600; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 .field input[type='date'] { min-width: 0; -webkit-appearance: none; appearance: none; min-height: 46px; }
+
+/* v3.1: tighter rows so more documents fit on screen */
+.row { padding-top: 10px; padding-bottom: 10px; }

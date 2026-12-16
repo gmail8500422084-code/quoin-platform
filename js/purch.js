@@ -11,7 +11,7 @@
     const today = Q.today(); let changed = false;
     P().forEach(p => {
       const w = p.warranty; if (!w || !w.expiry) return; const left = Q.daysBetween(today, w.expiry);
-      if (left >= 0 && left <= 30 && w.lastAlertDate !== today) { store.notify('Warranty ending soon', (p.cat || 'Purchase') + ' from ' + (p.v || 'vendor') + ' ends on ' + Q.fmtDate(w.expiry) + ' (' + left + ' days left)', 'warranty'); w.lastAlertDate = today; changed = true; }
+      if (left >= 0 && left <= 30 && w.lastAlertDate !== today) { store.notify('Warranty ending soon', (p.cat || 'Purchase') + ' from ' + (p.v || 'vendor') + ' ends on ' + Q.fmtDate(w.expiry) + ' (' + left + ' days left)', 'warranty', '#/purchases/' + p.id); w.lastAlertDate = today; changed = true; }
     });
     if (changed) store.touch();
   };

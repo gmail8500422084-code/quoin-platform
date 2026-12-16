@@ -62,3 +62,17 @@ Inventory/stock, a CRM pipeline, automatic reminders, a Quoin Admin role, a per-
 3. **Client and vendor portal:** `/portal.html`, sign in once and see all documents sent to your e-mail.
 4. **Quoin Admin:** platform overview and suspend/restore, counts only, every action logged.
 Setup steps, limits and the admin SQL are in `docs/ROLES-AND-ADMIN.md`.
+
+## v3.1.0
+- Record a payment (amount, date, UPI/bank/cash/cheque, reference); payment parts no longer show a % sign.
+- GST invoice: CGST + SGST for same-state, IGST for other states; HSN/SAC per item; Place of supply.
+- Column names are editable (Settings -> Item fields & formula -> Column names), e.g. Qty / Lot.
+- Client page: "Pay with UPI" opens a QR code, UPI ID, amount and copy buttons, plus an "Open UPI app" button for phones.
+- Notifications open the related document and mark it read.
+- Enter moves to the next field; on the last field it submits.
+- Print is A4 portrait and fits one page for normal invoices.
+- Settings: background refresh no longer replaces the page while you are typing.
+- Activity history uses plain wording. Business switcher shows "Your business" or "Shared with you as ...".
+- Quotations "waiting for a decision" no longer counts drafts.
+- Settings -> Backup: monthly GST sales register (CSV) for your CA.
+- Client page and portal are more compact.

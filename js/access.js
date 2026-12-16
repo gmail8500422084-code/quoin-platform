@@ -29,7 +29,8 @@
     'settings.view': 'owner editor viewer', 'settings.edit': 'owner editor',
     'team.view': 'owner editor viewer', 'team.edit': 'owner',
     'activity.view': 'owner',
-    'backup.view': 'owner editor viewer'
+    'backup.view': 'owner editor viewer',
+    'followups.view': ALL, 'stock.view': ALL, 'stock.edit': 'owner editor sales'
   };
   const has = (perm, role) => !!role && (M[perm] || '').split(' ').includes(role);
 
@@ -54,7 +55,7 @@
   /* Rows for the "what can each role do" table */
   const TABLE = [
     ['Quotations', 'quotes'], ['Invoices', 'invoices'], ['Purchases', 'purchases'], ['Clients', 'clients'], ['Vendors', 'vendors'],
-    ['Payments, GST and TDS', 'payments'], ['Analytics', 'analytics'], ['Business settings', 'settings'], ['Team', 'team'], ['Activity history', 'activity']
+    ['Payments, GST and TDS', 'payments'], ['Stock', 'stock'], ['Analytics', 'analytics'], ['Business settings', 'settings'], ['Team', 'team'], ['Activity history', 'activity']
   ];
   const level = (area, r) => has(area + '.edit', r) ? 'Change' : has(area + '.view', r) ? 'View' : 'None';
 

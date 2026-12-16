@@ -105,6 +105,15 @@
       tx = (s - ds) * (d.gst ? n(d.tax) : 0) / 100, t = s - ds + tx;
     return { s: Q.round2(s), ds: Q.round2(ds), tx: Q.round2(tx), t: Q.round2(t) };
   };
+  /* GST state codes (first two digits of a GSTIN). */
+  Q.STATES = { '01': 'Jammu & Kashmir', '02': 'Himachal Pradesh', '03': 'Punjab', '04': 'Chandigarh', '05': 'Uttarakhand', '06': 'Haryana', '07': 'Delhi', '08': 'Rajasthan', '09': 'Uttar Pradesh', '10': 'Bihar', '11': 'Sikkim', '12': 'Arunachal Pradesh', '13': 'Nagaland', '14': 'Manipur', '15': 'Mizoram', '16': 'Tripura', '17': 'Meghalaya', '18': 'Assam', '19': 'West Bengal', '20': 'Jharkhand', '21': 'Odisha', '22': 'Chhattisgarh', '23': 'Madhya Pradesh', '24': 'Gujarat', '26': 'Dadra & Nagar Haveli and Daman & Diu', '27': 'Maharashtra', '29': 'Karnataka', '30': 'Goa', '31': 'Lakshadweep', '32': 'Kerala', '33': 'Tamil Nadu', '34': 'Puducherry', '35': 'Andaman & Nicobar', '36': 'Telangana', '37': 'Andhra Pradesh', '38': 'Ladakh', '97': 'Other territory' };
+  const stateOf = g => { const c = String(g || '').trim().slice(0, 2); return Q.STATES[c] ? c : ''; };
+  /** Place of supply and whether tax is CGST+SGST (same state) or IGST (another state). Unknown states count as same state. */
+  Q.gstSplit = (d, cfg) => {
+    const T = Q.docTotals(d, cfg), from = stateOf(cfg && cfg.gst), to = (d.pos && Q.STATES[d.pos]) ? d.pos : stateOf(d.contactGstin);
+    const inter = !!(from && to && from !== to), half = Q.round2(T.tx / 2);
+    return { inter, from, to, place: to ? to + ' - ' + Q.STATES[to] : '', cgst: inter ? 0 : half, sgst: inter ? 0 : Q.round2(T.tx - half), igst: inter ? T.tx : 0, half: n(d.tax) / 2 };
+  };
   /* Payment parts are fixed rupee amounts. A part marked `auto` is the balance: whatever is left of the total.
      Older records stored a percentage (`pct`); those still work. */
   Q.payments = (d, cfg) => {
@@ -158,12 +167,13 @@
     biz = biz || {};
     const isQ = kind === 'quote', T = Q.docTotals(d, biz), pays = Q.payments(d, biz), paid = Q.paidAmt(d, biz);
     const cfs = Array.isArray(biz.customFields) ? biz.customFields : [];
+    const hasHsn = (d.items || []).some(i => i.hsn), G = Q.gstSplit(d, biz);
     const party = lines([d.contactAddr, d.contactGstin && 'GSTIN ' + d.contactGstin, d.contactCp && 'Attn: ' + d.contactCp, d.contactPh, d.contactEmail]);
     const rows = (d.items || []).map((it, idx) => {
       const extra = cfs.map(f => (it.custom && it.custom[f.key] !== undefined && it.custom[f.key] !== '') ? f.label + ': ' + it.custom[f.key] : '').filter(Boolean).join('  ·  ');
       const size = biz.amountFormula ? '' : it.u === 'sqft' ? h`${n(it.w)} × ${n(it.h)} ft<br><small>${Q.round2(n(it.w) * n(it.h))} sqft</small>` : 'piece';
       const sizeTxt = !biz.amountFormula && it.u === 'sqft' ? n(it.w) + ' × ' + n(it.h) + ' ft · ' + Q.round2(n(it.w) * n(it.h)) + ' sqft' : '';
-      return h`<tr><td class="c">${idx + 1}</td><td>${it.d || '—'}${sizeTxt ? h`<small class="sm-only">${sizeTxt}</small>` : ''}${extra ? h`<br><small>${extra}</small>` : ''}</td><td class="sz">${size}</td><td class="r">${n(it.q)}</td><td class="r">${Q.inr(it.r, 1)}</td><td class="r">${Q.inr(Q.itemAmount(it, biz), 1)}</td></tr>`;
+      return h`<tr><td class="c">${idx + 1}</td><td>${it.d || '—'}${sizeTxt ? h`<small class="sm-only">${sizeTxt}</small>` : ''}${extra ? h`<br><small>${extra}</small>` : ''}</td>${hasHsn ? h`<td>${it.hsn || ''}</td>` : ''}<td class="sz">${size}</td><td class="r">${n(it.q)}</td><td class="r">${Q.inr(it.r, 1)}</td><td class="r">${Q.inr(Q.itemAmount(it, biz), 1)}</td></tr>`;
     });
     const bank = lines([biz.bankName && 'Bank: ' + biz.bankName, biz.bankAcc && 'A/c: ' + biz.bankAcc, biz.bankIfsc && 'IFSC: ' + biz.bankIfsc, biz.upi && 'UPI: ' + biz.upi]);
     return h`<article class="paper" data-kind="${kind}">
@@ -171,9 +181,9 @@
       <header class="p-head">${brand(biz)}<div class="p-type"><span>${isQ ? 'Quotation' : d.gst ? 'Tax invoice' : 'Invoice'}</span><b>${d.no || ''}</b><small>${d.rev ? 'Revision ' + d.rev : ''}</small></div></header>
       <section class="p-parties">
         <div><small>${isQ ? 'Prepared for' : 'Billed to'}</small><h3>${d.client || '—'}</h3>${party.length ? h`<p>${party.map(x => h`${x}<br>`)}</p>` : ''}</div>
-        <div class="p-meta"><div><span>Date</span><b>${Q.fmtDate(d.date)}</b></div>${d.due ? h`<div><span>${isQ ? 'Valid until' : 'Due date'}</span><b>${Q.fmtDate(d.due)}</b></div>` : ''}${biz.fyLabel ? h`<div><span>Financial year</span><b>${biz.fyLabel}</b></div>` : ''}</div>
+        <div class="p-meta"><div><span>Date</span><b>${Q.fmtDate(d.date)}</b></div>${d.due ? h`<div><span>${isQ ? 'Valid until' : 'Due date'}</span><b>${Q.fmtDate(d.due)}</b></div>` : ''}${biz.fyLabel ? h`<div><span>Financial year</span><b>${biz.fyLabel}</b></div>` : ''}${d.gst && G.place ? h`<div><span>Place of supply</span><b>${G.place}</b></div>` : ''}</div>
       </section>
-      <div class="p-tablewrap"><table class="p-table"><thead><tr><th class="c">#</th><th>Description</th><th class="sz">Size</th><th class="r">Qty</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${rows.length ? rows : h`<tr><td colspan="6" class="c">No items</td></tr>`}</tbody></table></div>
+      <div class="p-tablewrap"><table class="p-table"><thead><tr><th class="c">#</th><th>Description</th>${hasHsn ? h`<th>HSN/SAC</th>` : ''}<th class="sz">${biz.colSize || 'Size'}</th><th class="r">${biz.colQty || 'Qty'}</th><th class="r">Rate</th><th class="r">Amount</th></tr></thead><tbody>${rows.length ? rows : h`<tr><td colspan="${hasHsn ? 7 : 6}" class="c">No items</td></tr>`}</tbody></table></div>
       <section class="p-foot">
         <div class="p-notes">
           <p class="p-words"><small>Amount in words</small>${Q.amountWords(T.t)}</p>
@@ -183,7 +193,7 @@
         <div class="p-totals">
           <div><span>Subtotal</span><b>${Q.inr(T.s, 1)}</b></div>
           ${T.ds ? h`<div><span>Discount (${n(d.disc)}%)</span><b>− ${Q.inr(T.ds, 1)}</b></div>` : ''}
-          ${d.gst ? h`<div><span>GST (${n(d.tax)}%)</span><b>${Q.inr(T.tx, 1)}</b></div>` : ''}
+          ${d.gst ? (G.inter ? h`<div><span>IGST (${n(d.tax)}%)</span><b>${Q.inr(G.igst, 1)}</b></div>` : h`<div><span>CGST (${G.half}%)</span><b>${Q.inr(G.cgst, 1)}</b></div><div><span>SGST (${G.half}%)</span><b>${Q.inr(G.sgst, 1)}</b></div>`) : ''}
           <div class="grand"><span>Total</span><b>${Q.inr(T.t, 1)}</b></div>
           ${!isQ && Q.tdsOf(d, biz).amt ? h`<div><span>Less: TDS ${d.tds.sec && d.tds.sec !== 'other' ? 'u/s ' + d.tds.sec + ' ' : ''}@ ${n(d.tds.rate)}%</span><b>− ${Q.inr(Q.tdsOf(d, biz).amt, 1)}</b></div><div><span>Net amount payable</span><b>${Q.inr(T.t - Q.tdsOf(d, biz).amt, 1)}</b></div>` : ''}
           ${!isQ && paid ? h`<div><span>Received</span><b>${Q.inr(paid, 1)}</b></div><div class="due"><span>Balance due</span><b>${Q.inr(Math.max(0, T.t - paid), 1)}</b></div>` : ''}

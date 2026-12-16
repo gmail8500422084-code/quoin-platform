@@ -92,12 +92,12 @@
   }
 
   /* ---------- shell ---------- */
-  const NAV = [['home', 'Dashboard', 'home', '#/home'], ['quotes', 'Quotations', 'quote', '#/quotes'], ['invoices', 'Invoices', 'invoice', '#/invoices'], ['purchases', 'Purchases', 'cart', '#/purchases'], ['clients', 'Clients', 'users', '#/contacts/clients'], ['vendors', 'Vendors', 'building', '#/contacts/vendors'], ['notifications', 'Notifications', 'bell', '#/notifications'], ['saved', 'Saved Data', 'file', '#/saved'], ['reports', 'Analytics', 'chart', '#/reports'], ['payments', 'Payments', 'wallet', '#/payments'], ['settings', 'Settings', 'settings', '#/settings'], ['admin', 'Quoin Admin', 'shield', '#/admin']];
+  const NAV = [['home', 'Dashboard', 'home', '#/home'], ['quotes', 'Quotations', 'quote', '#/quotes'], ['invoices', 'Invoices', 'invoice', '#/invoices'], ['purchases', 'Purchases', 'cart', '#/purchases'], ['clients', 'Clients', 'users', '#/contacts/clients'], ['vendors', 'Vendors', 'building', '#/contacts/vendors'], ['notifications', 'Notifications', 'bell', '#/notifications'], ['saved', 'Saved Data', 'file', '#/saved'], ['reports', 'Analytics', 'chart', '#/reports'], ['payments', 'Payments', 'wallet', '#/payments'], ['followups', 'Follow-ups', 'clock', '#/followups'], ['stock', 'Stock', 'cart', '#/stock'], ['settings', 'Settings', 'settings', '#/settings'], ['admin', 'Quoin Admin', 'shield', '#/admin']];
   /* which permission a page needs in order to appear */
-  const NAVPERM = { quotes: 'quotes.view', invoices: 'invoices.view', purchases: 'purchases.view', clients: 'clients.view', vendors: 'vendors.view', reports: 'analytics.view', payments: 'payments.view', admin: '__admin' };
+  const NAVPERM = { quotes: 'quotes.view', invoices: 'invoices.view', purchases: 'purchases.view', clients: 'clients.view', vendors: 'vendors.view', reports: 'analytics.view', payments: 'payments.view', followups: 'followups.view', stock: 'stock.view', admin: '__admin' };
   const allowed = k => { const p = NAVPERM[k]; return !p ? true : p === '__admin' ? !!S.isAdmin : Q.access.can(p); };
   /* the area whose editing rights decide whether Add / Edit buttons show on the current page */
-  const pageArea = () => { const hp = location.hash.replace(/^#\/?/, '').split('/'); const seg = hp[0] || 'home'; return { quotes: 'quotes', invoices: 'invoices', purchases: 'purchases', payments: 'payments', settings: 'settings', contacts: hp[1] === 'vendors' ? 'vendors' : 'clients' }[seg] || null; };
+  const pageArea = () => { const hp = location.hash.replace(/^#\/?/, '').split('/'); const seg = hp[0] || 'home'; return { quotes: 'quotes', invoices: 'invoices', purchases: 'purchases', payments: 'payments', stock: 'stock', settings: 'settings', contacts: hp[1] === 'vendors' ? 'vendors' : 'clients' }[seg] || null; };
   const TABS = [['home', 'Home', 'home', '#/home'], ['quotes', 'Quotes', 'quote', '#/quotes'], ['invoices', 'Invoices', 'invoice', '#/invoices'], ['payments', 'Payments', 'wallet', '#/payments']];
   function buildShell() {
     $('#side').innerHTML = h`<div class="brand"><img src="logo.jpg" alt="">Quoin</div>
@@ -153,7 +153,7 @@
     const t = theme();
     const s = Q.ui.sheet({
       title: 'More', body: h`<div class="menu">
-      ${[['purchases', 'cart', 'Purchases', '#/purchases'], ['clients', 'users', 'Clients', '#/contacts/clients'], ['vendors', 'building', 'Vendors', '#/contacts/vendors'], ['saved', 'file', 'Saved Data', '#/saved'], ['reports', 'chart', 'Analytics', '#/reports'], ['payments', 'wallet', 'Payments', '#/payments'], ['notifications', 'bell', 'Notifications', '#/notifications'], ['settings', 'settings', 'Settings', '#/settings'], ['admin', 'shield', 'Quoin Admin', '#/admin']].filter(x => allowed(x[0])).map(x => h`<a href="${x[3]}" data-go>${ic(x[1])}<span>${x[2]}</span></a>`)}
+      ${[['purchases', 'cart', 'Purchases', '#/purchases'], ['clients', 'users', 'Clients', '#/contacts/clients'], ['vendors', 'building', 'Vendors', '#/contacts/vendors'], ['saved', 'file', 'Saved Data', '#/saved'], ['reports', 'chart', 'Analytics', '#/reports'], ['payments', 'wallet', 'Payments', '#/payments'], ['followups', 'clock', 'Follow-ups', '#/followups'], ['stock', 'cart', 'Stock', '#/stock'], ['notifications', 'bell', 'Notifications', '#/notifications'], ['settings', 'settings', 'Settings', '#/settings'], ['admin', 'shield', 'Quoin Admin', '#/admin']].filter(x => allowed(x[0])).map(x => h`<a href="${x[3]}" data-go>${ic(x[1])}<span>${x[2]}</span></a>`)}
       <button type="button" id="mWs">${ic('swap')}<span>Switch business<small>${Q.bizName()}</small></span></button><button type="button" id="mAsk">${ic('sparkle')}<span>Ask Quoin<small>Create things by answering questions</small></span></button>
       <div class="sep"></div><button type="button" id="mTheme">${ic(t === 'dark' ? 'moon' : 'sun')}<span>Appearance<small>${{ system: 'Match my device', light: 'Light', dark: 'Dark' }[t]}</small></span></button>
       ${Q.installPrompt ? h`<button type="button" id="mInstall">${ic('download')}<span>Install Quoin on this device<small>Opens like an app, with its own icon</small></span></button>` : ''}<button type="button" id="mOut">${ic('logout')}<span>Sign out</span></button></div>`
@@ -165,7 +165,7 @@
   }
   function workspaceSheet() {
     const s = Q.ui.sheet({
-      title: 'Your businesses', body: h`<div class="menu">${S.workspaces.map(w => h`<button type="button" data-ws="${w.id}" role="menuitemradio" aria-checked="${w.id === S.activeId}"><span class="ic-tile">${ic('building')}</span><span>${w.profile.biz || w.name}<small>${(Q.access.ROLES[w.role] || {}).label || ''}${w.suspended ? ' · suspended' : ''}${w.id === S.activeId ? ' · open now' : ''}</small></span></button>`)}<div class="sep"></div><button type="button" id="addBiz">${ic('plus')}<span>Add another business<small>Separate quotes, invoices and contacts</small></span></button></div>`
+      title: 'Your businesses', body: h`<div class="menu">${S.workspaces.map(w => h`<button type="button" data-ws="${w.id}" role="menuitemradio" aria-checked="${w.id === S.activeId}"><span class="ic-tile">${ic('building')}</span><span>${w.profile.biz || (w.role && w.role !== 'owner' ? 'Shared business' : 'Business not set up yet')}<small>${w.role === 'owner' ? 'Your business' : 'Shared with you as ' + (((Q.access.ROLES[w.role] || {}).label || '').toLowerCase())}${w.suspended ? ' · suspended' : ''}${w.id === S.activeId ? ' · open now' : ''}</small></span></button>`)}<div class="sep"></div><button type="button" id="addBiz">${ic('plus')}<span>Add another business<small>Separate quotes, invoices and contacts</small></span></button></div>`
     });
     $$('[data-ws]', s.el).forEach(b => b.onclick = () => { Q.ui.closeSheet(); store.switchTo(b.dataset.ws); location.hash = '#/home'; route(); });
     $('#addBiz', s.el).onclick = async () => {
@@ -211,11 +211,23 @@
   }
   Q.signOut = signOut;
 
+  /* Enter moves to the next field; on the last field it submits */
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.shiftKey || e.isComposing) return; const t = e.target;
+    if (!t || t.tagName !== 'INPUT' || /^(button|submit|checkbox|radio|file|reset)$/.test(t.type) || t.closest('.search,[role=search]') || t.dataset.noEnter != null) return;
+    const root = t.closest('form') || t.closest('.sheet') || t.closest('#view'); if (!root) return;
+    const f = [...root.querySelectorAll('input,select,textarea')].filter(x => !x.disabled && x.type !== 'hidden' && x.offsetParent !== null && !/^(button|submit|file|reset)$/.test(x.type));
+    const i = f.indexOf(t); if (i < 0) return;
+    if (i < f.length - 1) { e.preventDefault(); f[i + 1].focus(); if (f[i + 1].select && /text|number|tel|email|search/.test(f[i + 1].type || '')) f[i + 1].select(); }
+  });
+
   /* ---------- notifications ---------- */
   Q.views.notifications = () => {
     Q.setTitle('Notifications'); const list = store.notes();
     $('#view').innerHTML = h`<div class="page-h"><div><h2>Notifications</h2><p>Replies from clients and vendors, and warranty reminders.</p></div>${list.length ? h`<button class="btn sec" id="nRead" type="button">Mark all as read</button>` : ''}</div>
-      <div class="card">${list.length ? list.map(n => h`<div class="notif ${n.read ? '' : 'unread'}"><span class="ic-tile ${{ quote: 'or', invoice: 'tl', purchase: 'info', warranty: 'warn' }[n.type] || ''}">${ic({ quote: 'quote', invoice: 'invoice', purchase: 'cart', warranty: 'clock' }[n.type] || 'bell')}</span><div><b>${n.title}</b><div class="sub">${n.detail}${n.detail ? ' · ' : ''}${Q.ago(n.date)}</div></div></div>`) : h`<div class="empty"><span class="ic-tile">${ic('bell')}</span><h3>You are all caught up</h3><p>When a client accepts a quotation or a vendor confirms an order, you will see it here.</p></div>`}</div>`.s;
+      <div class="card">${list.length ? list.map(n => h`<div class="notif ${n.read ? '' : 'unread'}" data-nid="${n.id}" ${n.link ? raw('role="link" tabindex="0" style="cursor:pointer"') : ''}><span class="ic-tile ${{ quote: 'or', invoice: 'tl', purchase: 'info', warranty: 'warn' }[n.type] || ''}">${ic({ quote: 'quote', invoice: 'invoice', purchase: 'cart', warranty: 'clock' }[n.type] || 'bell')}</span><div><b>${n.title}</b><div class="sub">${n.detail}${n.detail ? ' · ' : ''}${Q.ago(n.date)}</div></div></div>`) : h`<div class="empty"><span class="ic-tile">${ic('bell')}</span><h3>You are all caught up</h3><p>When a client accepts a quotation or a vendor confirms an order, you will see it here.</p></div>`}</div>`.s;
+    const go = el => { const n = list.find(x => x.id === el.dataset.nid); if (!n) return; n.read = true; store.persist(); chrome(); if (n.link) location.hash = n.link; else Q.views.notifications(); };
+    $$('.notif[data-nid]').forEach(el => { el.onclick = () => go(el); el.onkeydown = e => { if (e.key === 'Enter') go(el); }; });
     const r = $('#nRead'); if (r) r.onclick = () => { list.forEach(n => n.read = true); store.persist(); chrome(); Q.views.notifications(); };
   };
 
@@ -229,11 +241,11 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
     const seg = parts[0] || 'home', rest = parts.slice(1), v = $('#view');
     state.editing = false; document.body.classList.remove('editing');
-    const needs = { quotes: 'quotes.view', invoices: 'invoices.view', purchases: 'purchases.view', reports: 'analytics.view', analytics: 'analytics.view', payments: 'payments.view' }[seg] || (seg === 'contacts' ? (rest[0] === 'vendors' ? 'vendors.view' : 'clients.view') : seg === 'admin' ? '__admin' : '');
+    const needs = { quotes: 'quotes.view', invoices: 'invoices.view', purchases: 'purchases.view', reports: 'analytics.view', analytics: 'analytics.view', payments: 'payments.view', stock: 'stock.view', followups: 'followups.view' }[seg] || (seg === 'contacts' ? (rest[0] === 'vendors' ? 'vendors.view' : 'clients.view') : seg === 'admin' ? '__admin' : '');
     if (needs && (needs === '__admin' ? !S.isAdmin : !Q.access.can(needs))) {
       v.innerHTML = h`<div class="empty"><span class="ic-tile warn">${ic('shield')}</span><h3>${needs === '__admin' ? 'This page is for Quoin staff' : 'This is not part of your role'}</h3><p>${needs === '__admin' ? 'Your account does not have admin access.' : 'You are signed in as ' + (Q.access.ROLES[Q.access.role()] || {}).label + '. Ask the owner if you need access to this.'}</p><a class="btn" href="#/home">Go to Dashboard</a></div>`.s; Q.setTitle('No access'); chrome(); return;
     }
-    const map = { admin: () => Q.views.admin && Q.views.admin(), home: Q.views.home, quotes: () => Q.views.docs('quote', rest), invoices: () => Q.views.docs('invoice', rest), purchases: () => Q.views.purchases(rest), contacts: () => Q.views.contacts(rest), reports: Q.views.reports, analytics: Q.views.reports, payments: () => Q.views.payments(rest), saved: () => Q.views.saved(rest), settings: () => Q.views.settings(rest), notifications: Q.views.notifications };
+    const map = { admin: () => Q.views.admin && Q.views.admin(), home: Q.views.home, quotes: () => Q.views.docs('quote', rest), invoices: () => Q.views.docs('invoice', rest), purchases: () => Q.views.purchases(rest), contacts: () => Q.views.contacts(rest), reports: Q.views.reports, analytics: Q.views.reports, payments: () => Q.views.payments(rest), followups: () => Q.views.followups(rest), stock: () => Q.views.stock(), saved: () => Q.views.saved(rest), settings: () => Q.views.settings(rest), notifications: Q.views.notifications };
     const fn = map[seg] || map.home;
     try { fn && fn(); } catch (e) { console.error(e); v.innerHTML = h`<div class="empty"><span class="ic-tile bad">${ic('alert')}</span><h3>This page could not open</h3><p>${e.message}</p><a class="btn" href="#/home">Go to Home</a></div>`.s; }
     chrome(); window.scrollTo(0, 0);
@@ -276,7 +288,7 @@
     }
     if (!listening) { listening = true;
     store.on('change', () => { if (S.user) chrome(); }); store.on('status', () => { if (S.user) chrome(); }); store.on('notes', () => { if (S.user) chrome(); });
-    store.on('remote-update', () => { Q.ui.toast('Updated with the latest changes.'); Q.refresh(); });
+    store.on('remote-update', () => { const a = document.activeElement, busy = (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) || document.querySelector('.sheet,dialog[open]'); if (busy) { Q.ui.toast('Newer changes are available. They will show when you leave this page.'); return; } Q.ui.toast('Updated with the latest changes.'); Q.refresh(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.user) store.refreshShares().then(c => { if (c.length) { Q.ui.toast(store.notes()[0].title); Q.refresh(); } }); }); }
   }
   async function offerLegacy() {

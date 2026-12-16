@@ -94,9 +94,9 @@
     if (S.activeId === id) S.activeId = S.workspaces[0] ? S.workspaces[0].id : null;
     persist(); emit('change');
   }
-  function notify(title, detail, type) {
+  function notify(title, detail, type, link) {
     const w = ws(); if (!w) return; const l = S.notes[w.id] = S.notes[w.id] || [];
-    l.unshift({ id: Q.uid(), title, detail, type: type || 'info', date: new Date().toISOString(), read: false }); S.notes[w.id] = l.slice(0, 100); persist(); emit('notes');
+    l.unshift({ id: Q.uid(), title, detail, type: type || 'info', link: link || '', date: new Date().toISOString(), read: false }); S.notes[w.id] = l.slice(0, 100); persist(); emit('notes');
   }
   const NOTE_AREA = { quote: 'quotes', invoice: 'invoices', purchase: 'purchases', warranty: 'purchases' };
   const notes = () => { const w = ws(); return w ? (S.notes[w.id] || []).filter(n => !NOTE_AREA[n.type] || Q.access.canView(NOTE_AREA[n.type])) : []; };
@@ -184,7 +184,7 @@
           changed.push({ kind: r.kind, doc: d, row: r });
           const who = (r.response && r.response.name) || (r.kind === 'purchase' ? d.v : d.client) || 'Customer';
           const label = { accepted: 'accepted', declined: 'declined', changes: 'asked for changes to', payment_reported: 'reported a payment for', acknowledged: 'confirmed' }[r.status] || 'responded to';
-          notify(who + ' ' + label + ' ' + (d.no || 'a document'), (r.response && r.response.note) || '', r.kind);
+          notify(who + ' ' + label + ' ' + (d.no || 'a document'), (r.response && r.response.note) || '', r.kind, '#/' + ({ quote: 'quotes', invoice: 'invoices', purchase: 'purchases' }[r.kind] || 'home') + '/' + d.id);
         }
         if (r.kind === 'quote' && ['accepted', 'declined', 'changes'].includes(r.status) && d.status !== r.status && Q.access.has('quotes.edit', w.role)) { d.status = r.status; mut = true; }
         if (r.kind === 'purchase' && ['acknowledged', 'declined'].includes(r.status) && d.status !== r.status && Q.access.has('purchases.edit', w.role)) { d.status = r.status; mut = true; }

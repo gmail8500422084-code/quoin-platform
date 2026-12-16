@@ -39,3 +39,12 @@ dialog .btns { display: flex; gap: 10px; justify-content: flex-end; flex-wrap: w
 .alert { padding: 12px 14px; border-radius: 8px; font-size: 15px; background: var(--bad-soft); color: var(--bad); }
 
 .trial { background: #0B7F74; color: #fff; text-align: center; font-size: 14px; padding: 8px 12px; position: sticky; top: 0; z-index: 20; }
+
+/* v3.1: more compact, so the answer and the buttons fit on one phone screen */
+.sum { padding: 14px 16px; gap: 3px; }
+.sum .k { font-size: 13px; }
+.sum h1 { font-size: 22px; }
+.sum .big { font-size: 32px; }
+.card { padding: 14px 16px; }
+.card h2 { font-size: 17px; margin-bottom: 4px; }
+@media (max-width: 600px) { main, #root { gap: 10px; } }

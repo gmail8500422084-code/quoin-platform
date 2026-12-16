@@ -153,11 +153,14 @@ img { max-width: 100%; }
 /* ---- print: only the paper ---- */
 #print { display: none; }
 @media print {
-  @page { size: A4; margin: 12mm; }
+  @page { size: A4 portrait; margin: 10mm; }
   html, body { background: #fff !important; }
   body > *:not(#print) { display: none !important; }
   #print { display: block !important; }
-  .paper { box-shadow: none; border-radius: 0; padding: 0; max-width: none; }
+  .paper { box-shadow: none; border-radius: 0; padding: 0; max-width: none; font-size: 12px; line-height: 1.35; }
+  .paper .p-table th, .paper .p-table td { padding-top: 5px; padding-bottom: 5px; }
+  .paper h2, .paper h3 { margin-top: 6px; margin-bottom: 4px; }
+  .p-totals, .p-foot, .p-bank { break-inside: avoid; }
   .p-table { min-width: 0; }
   .p-totals .grand, .p-table th, .p-mark, .paper .qc { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .p-tablewrap { overflow: visible; }

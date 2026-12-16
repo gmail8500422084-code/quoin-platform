@@ -9,7 +9,7 @@ window.QUOIN_CONFIG = {
   redirectTo: '',            // '' = <your-site>/index.html (same as the previous version)
   appName: 'Quoin',
   // Shown on the Privacy, Terms and Support pages. CHANGE THESE before submitting to a store.
-  version: '3.0.6',
+  version: '3.1.0',
   legalName: 'Quoin',
   supportEmail: 'support@example.com',
   address: 'India'
