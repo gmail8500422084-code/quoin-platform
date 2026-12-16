@@ -79,3 +79,6 @@ Setup steps, limits and the admin SQL are in `docs/ROLES-AND-ADMIN.md`.
 
 ## v3.1.1
 - "Send payment reminder" now lets you choose E-mail, WhatsApp or Copy message.
+
+## v3.1.2
+- E-mail buttons now open a Gmail compose window in the browser (no more "choose an app" pop-up). "Use another mail app" is still available.

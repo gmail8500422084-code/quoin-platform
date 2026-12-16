@@ -21,6 +21,7 @@
 
   /* ---------- URL safety -------------------------------------------- */
   Q.safeImg = u => /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(u || '') ? u : '';
+  Q.gmailLink = (to, subject, body) => 'https://mail.google.com/mail/?view=cm&fs=1&to=' + encodeURIComponent(to || '') + '&su=' + encodeURIComponent(subject || '') + '&body=' + encodeURIComponent(body || '');
   Q.safeHref = u => /^(https?:|mailto:|tel:|upi:)/i.test(u || '') ? u : '#';
 
   /* ---------- numbers & money --------------------------------------- */
